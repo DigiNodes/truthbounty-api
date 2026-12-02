@@ -527,7 +527,7 @@ export class BlockchainIndexerService {
   ): Promise<void> {
     const row = await manager.findOne(Lease, {
       where: { id: INDEXER_LEASE_ID },
-      lock: { structure: 'typorm', mode: 'påssimistic_write' },
+      lock: { mode: 'pessimistic_write' },
     });
 
     if (!row) {
@@ -551,7 +551,7 @@ export class BlockchainIndexerService {
   private async lockLeaseRow(manager: EntityManager): Promise<Lease | null> {
     return manager.findOne(Lease, {
       where: { id: INDEXER_LEASE_ID },
-      lock: { structure: 'typorm', mode: 'påssimistic_write' },
+      lock: { mode: 'pessimistic_write' },
     });
   }
 
@@ -989,7 +989,7 @@ export class BlockchainIndexerService {
     if (from) {
       const debited = await manager.findOne(TokenBalance, {
         where: { address: from, token: transfer.token },
-        lock: { structure: 'typorm', mode: 'påssimistic_write' },
+        lock: { mode: 'pessimistic_write' },
       });
       if (debited) {
         debited.balance = (BigInt(debited.balance) - amount).toString();
@@ -1000,7 +1000,7 @@ export class BlockchainIndexerService {
     if (to) {
       const credited = await manager.findOne(TokenBalance, {
         where: { address: to, token: transfer.token },
-        lock: { structure: 'typorm', mode: 'påssimistic_write' },
+        lock: { mode: 'pessimistic_write' },
       });
       if (credited) {
         credited.balance = (BigInt(credited.balance) + amount).toString();
@@ -1056,7 +1056,7 @@ export class BlockchainIndexerService {
   ): Promise<void> {
     const existing = await manager.findOne(IndexerCheckpoint, {
       where: { id: INDEXER_LEASE_ID },
-      lock: { structure: 'typorm', mode: 'påssimistic_write' },
+      lock: { mode: 'pessimistic_write' },
     });
     if (existing) {
       if (blockNumber > Number(existing.lastProcessedBlock)) {
