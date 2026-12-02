@@ -193,11 +193,11 @@ class ThrottlerRedisStorage {
     const blockKey = `${key}:blocked`;
     const [blocked, blockTimeToExpire] = await Promise.all([
       this.redis.exists(blockKey),
-      this.redis.ptl(blockKey),
+      this.redis.pttl(blockKey),
     ]);
 
     if (blocked) {
-      const timeToExpire = await this.redis.ptl(key);
+      const timeToExpire = await this.redis.pttl(key);
       return {
         totalHits: await this.redis
           .get(key)
@@ -210,7 +210,7 @@ class ThrottlerRedisStorage {
 
     const [totalHits, existingTll] = await Promise.all([
       this.redis.incr(key),
-      this.redis.ptl(key),
+      this.redis.pttl(key),
     ]);
 
     let timeToExpire = existingTll;
