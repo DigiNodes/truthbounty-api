@@ -29,6 +29,7 @@ import { OperationalControlReconciler } from './protocol/operational-control-rec
 import { PublicIncidentsModule } from '../health/public-incidents/public-incidents.module';
 import { IndexedEvent } from '../entities/indexed-event.entity';
 import { OperationalControl } from './entities/operational-control.entity';
+import { Claim } from '../claims/entities/claim.entity';
 import { OperationalControlEvent } from './entities/operational-control-event.entity';
 
 @Module({

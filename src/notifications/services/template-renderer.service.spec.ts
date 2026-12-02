@@ -18,6 +18,7 @@ describe('TemplateRenderer', () => {
           provide: getRepositoryToken(NotificationTemplate),
           useValue: {
             findOne: jest.fn(),
+            create: jest.fn((value) => value),
             save: jest.fn(),
             find: jest.fn(),
           },
@@ -115,7 +116,6 @@ describe('TemplateRenderer', () => {
       const result = await service.saveTemplate(
         EventType.CLAIM_CREATED,
         'en',
-        'claim_created_en',
         'Subject: {{title}}',
         'Body: {{description}}',
       );
@@ -140,7 +140,6 @@ describe('TemplateRenderer', () => {
       const result = await service.saveTemplate(
         EventType.CLAIM_CREATED,
         'en',
-        'claim_created_en',
         'New Subject',
         'New Body',
       );
@@ -158,7 +157,9 @@ describe('TemplateRenderer', () => {
 
       mockTemplateRepository.find.mockResolvedValue(templates as any);
 
-      const result = await service.getTemplatesForEvent(EventType.CLAIM_CREATED);
+      const result = await service.getTemplatesForEvent(
+        EventType.CLAIM_CREATED,
+      );
 
       expect(result).toHaveLength(2);
     });

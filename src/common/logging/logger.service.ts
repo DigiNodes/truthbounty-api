@@ -73,7 +73,7 @@ export class StructuredLoggerService {
     const normalized = normalizeLogEvent(input, context);
     const redacted = this.redaction.redactRecord(
       normalized as unknown as Record<string, unknown>,
-    ) as LogEvent;
+    ) as unknown as LogEvent;
     this.emit(redacted);
     return redacted;
   }

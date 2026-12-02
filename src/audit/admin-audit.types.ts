@@ -84,6 +84,7 @@ export interface AdminAuditChainContext {
 
 /** Only opaque references and reviewed codes belong in these fields, never payloads. */
 export interface AdminAuditLogInput {
+  eventId?: string;
   actorId: string;
   actorType: 'user' | 'service' | 'system';
   action: AdminActionType;

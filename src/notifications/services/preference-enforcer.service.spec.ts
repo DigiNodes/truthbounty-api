@@ -128,12 +128,16 @@ describe('PreferenceEnforcer', () => {
   describe('isChannelEnabled', () => {
     it('returns true for an enabled channel', async () => {
       mockPrefRepo.findOne.mockResolvedValue(makePrefs());
-      expect(await service.isChannelEnabled('user-1', DeliveryChannel.IN_APP)).toBe(true);
+      expect(
+        await service.isChannelEnabled('user-1', DeliveryChannel.IN_APP),
+      ).toBe(true);
     });
 
     it('returns false for a disabled channel', async () => {
       mockPrefRepo.findOne.mockResolvedValue(makePrefs());
-      expect(await service.isChannelEnabled('user-1', DeliveryChannel.PUSH)).toBe(false);
+      expect(
+        await service.isChannelEnabled('user-1', DeliveryChannel.PUSH),
+      ).toBe(false);
     });
   });
 
@@ -142,21 +146,33 @@ describe('PreferenceEnforcer', () => {
   describe('isCategoryEnabled', () => {
     it('returns true when category is explicitly enabled', async () => {
       mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ categorySubscriptions: { [EventType.CLAIM_CREATED]: true } }),
+        makePrefs({
+          categorySubscriptions: { [EventType.CLAIM_CREATED]: true },
+        }),
       );
-      expect(await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED)).toBe(true);
+      expect(
+        await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED),
+      ).toBe(true);
     });
 
     it('returns true by default when no subscriptions are set', async () => {
-      mockPrefRepo.findOne.mockResolvedValue(makePrefs({ categorySubscriptions: {} }));
-      expect(await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED)).toBe(true);
+      mockPrefRepo.findOne.mockResolvedValue(
+        makePrefs({ categorySubscriptions: {} }),
+      );
+      expect(
+        await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED),
+      ).toBe(true);
     });
 
     it('returns false when category is explicitly disabled', async () => {
       mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ categorySubscriptions: { [EventType.CLAIM_CREATED]: false } }),
+        makePrefs({
+          categorySubscriptions: { [EventType.CLAIM_CREATED]: false },
+        }),
       );
-      expect(await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED)).toBe(false);
+      expect(
+        await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED),
+      ).toBe(false);
     });
   });
 
@@ -181,14 +197,23 @@ describe('PreferenceEnforcer', () => {
     });
 
     it('returns false when no quiet hours configured', async () => {
-      mockPrefRepo.findOne.mockResolvedValue(makePrefs({ quietHours: undefined }));
+      mockPrefRepo.findOne.mockResolvedValue(
+        makePrefs({ quietHours: undefined }),
+      );
       expect(await service.isInQuietHours('user-1')).toBe(false);
     });
 
     it('returns true inside a same-day window', async () => {
       jest.setSystemTime(new Date('2026-06-15T12:00:00Z'));
       mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ quietHours: { enabled: true, startTime: '09:00', endTime: '17:00', timezone: 'UTC' } }),
+        makePrefs({
+          quietHours: {
+            enabled: true,
+            startTime: '09:00',
+            endTime: '17:00',
+            timezone: 'UTC',
+          },
+        }),
       );
       expect(await service.isInQuietHours('user-1')).toBe(true);
     });
@@ -196,7 +221,14 @@ describe('PreferenceEnforcer', () => {
     it('returns false outside a same-day window', async () => {
       jest.setSystemTime(new Date('2026-06-15T18:00:00Z'));
       mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ quietHours: { enabled: true, startTime: '09:00', endTime: '17:00', timezone: 'UTC' } }),
+        makePrefs({
+          quietHours: {
+            enabled: true,
+            startTime: '09:00',
+            endTime: '17:00',
+            timezone: 'UTC',
+          },
+        }),
       );
       expect(await service.isInQuietHours('user-1')).toBe(false);
     });
@@ -204,7 +236,14 @@ describe('PreferenceEnforcer', () => {
     it('handles overnight window correctly', async () => {
       jest.setSystemTime(new Date('2026-06-16T00:30:00Z'));
       mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ quietHours: { enabled: true, startTime: '22:00', endTime: '08:00', timezone: 'UTC' } }),
+        makePrefs({
+          quietHours: {
+            enabled: true,
+            startTime: '22:00',
+            endTime: '08:00',
+            timezone: 'UTC',
+          },
+        }),
       );
       expect(await service.isInQuietHours('user-1')).toBe(true);
     });
@@ -212,7 +251,14 @@ describe('PreferenceEnforcer', () => {
     it('falls back to UTC for an invalid timezone', async () => {
       jest.setSystemTime(new Date('2026-06-15T01:30:00Z'));
       mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ quietHours: { enabled: true, startTime: '01:00', endTime: '02:00', timezone: 'Not/AZone' } }),
+        makePrefs({
+          quietHours: {
+            enabled: true,
+            startTime: '01:00',
+            endTime: '02:00',
+            timezone: 'Not/AZone',
+          },
+        }),
       );
       expect(await service.isInQuietHours('user-1')).toBe(true);
     });
@@ -226,7 +272,10 @@ describe('PreferenceEnforcer', () => {
         makePrefs({ maxNotificationsPerDay: undefined }),
       );
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(true);
       expect(mockRedis.eval).not.toHaveBeenCalled();
@@ -238,7 +287,10 @@ describe('PreferenceEnforcer', () => {
       );
       mockRedis.eval.mockResolvedValue(5); // counter = 5, cap = 10
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(true);
     });
@@ -249,7 +301,10 @@ describe('PreferenceEnforcer', () => {
       );
       mockRedis.eval.mockResolvedValue(10); // exactly at cap
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(true);
     });
@@ -259,10 +314,13 @@ describe('PreferenceEnforcer', () => {
         makePrefs({ maxNotificationsPerDay: 10 }),
       );
       mockRedis.eval
-        .mockResolvedValueOnce(11)   // overall INCR returns 11 → over cap
-        .mockResolvedValueOnce(10);  // DECR rollback
+        .mockResolvedValueOnce(11) // overall INCR returns 11 → over cap
+        .mockResolvedValueOnce(10); // DECR rollback
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toBe('overall_cap_reached');
@@ -277,15 +335,19 @@ describe('PreferenceEnforcer', () => {
       // First 3 succeed (counter 1, 2, 3)
       for (let i = 1; i <= 3; i++) {
         mockRedis.eval.mockResolvedValueOnce(i);
-        const r = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+        const r = await service.canDeliverNotification(
+          'user-1',
+          DeliveryChannel.IN_APP,
+        );
         expect(r.allowed).toBe(true);
       }
 
       // 4th call: INCR returns 4 (over cap=3), then DECR rollback
-      mockRedis.eval
-        .mockResolvedValueOnce(4)
-        .mockResolvedValueOnce(3);
-      const denied = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      mockRedis.eval.mockResolvedValueOnce(4).mockResolvedValueOnce(3);
+      const denied = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
       expect(denied.allowed).toBe(false);
       expect(denied.reason).toBe('overall_cap_reached');
     });
@@ -297,7 +359,10 @@ describe('PreferenceEnforcer', () => {
         makePrefs({ maxEmailsPerDay: undefined }),
       );
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.EMAIL);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.EMAIL,
+      );
 
       expect(result.allowed).toBe(true);
     });
@@ -308,12 +373,15 @@ describe('PreferenceEnforcer', () => {
       );
       // overall INCR = 1 (fine), email INCR = 6 (over cap=5)
       mockRedis.eval
-        .mockResolvedValueOnce(1)   // overall counter
-        .mockResolvedValueOnce(6)   // email counter → over cap
-        .mockResolvedValueOnce(5)   // email DECR rollback
-        .mockResolvedValueOnce(0);  // overall DECR rollback
+        .mockResolvedValueOnce(1) // overall counter
+        .mockResolvedValueOnce(6) // email counter → over cap
+        .mockResolvedValueOnce(5) // email DECR rollback
+        .mockResolvedValueOnce(0); // overall DECR rollback
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.EMAIL);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.EMAIL,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toBe('email_cap_reached');
@@ -327,29 +395,36 @@ describe('PreferenceEnforcer', () => {
       // Only overall INCR is called; no email INCR for PUSH
       mockRedis.eval.mockResolvedValueOnce(3);
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.PUSH);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.PUSH,
+      );
 
       expect(result.allowed).toBe(true);
       expect(mockRedis.eval).toHaveBeenCalledTimes(1); // only overall
     });
 
     it('email deliveries stop at the configured email daily cap', async () => {
-      mockPrefRepo.findOne.mockResolvedValue(
-        makePrefs({ maxEmailsPerDay: 2 }),
-      );
+      mockPrefRepo.findOne.mockResolvedValue(makePrefs({ maxEmailsPerDay: 2 }));
 
       // 2 succeed
       for (let i = 1; i <= 2; i++) {
         mockRedis.eval.mockResolvedValueOnce(i);
-        const r = await service.canDeliverNotification('user-1', DeliveryChannel.EMAIL);
+        const r = await service.canDeliverNotification(
+          'user-1',
+          DeliveryChannel.EMAIL,
+        );
         expect(r.allowed).toBe(true);
       }
 
       // 3rd is denied
       mockRedis.eval
-        .mockResolvedValueOnce(3)   // email INCR over cap
-        .mockResolvedValueOnce(2);  // DECR rollback
-      const denied = await service.canDeliverNotification('user-1', DeliveryChannel.EMAIL);
+        .mockResolvedValueOnce(3) // email INCR over cap
+        .mockResolvedValueOnce(2); // DECR rollback
+      const denied = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.EMAIL,
+      );
       expect(denied.allowed).toBe(false);
       expect(denied.reason).toBe('email_cap_reached');
     });
@@ -365,7 +440,10 @@ describe('PreferenceEnforcer', () => {
       const qb = makeQb(3); // DB says 3 deliveries today
       mockHistoryRepo.createQueryBuilder.mockReturnValue(qb as any);
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(true);
     });
@@ -379,7 +457,10 @@ describe('PreferenceEnforcer', () => {
       const qb = makeQb(5); // DB says exactly at cap → deny
       mockHistoryRepo.createQueryBuilder.mockReturnValue(qb as any);
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toBe('overall_cap_reached');
@@ -399,7 +480,10 @@ describe('PreferenceEnforcer', () => {
       };
       mockHistoryRepo.createQueryBuilder.mockReturnValue(qb as any);
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toBe('overall_cap_reached');
@@ -443,10 +527,13 @@ describe('PreferenceEnforcer', () => {
         makePrefs({ maxNotificationsPerDay: 1 }),
       );
       mockRedis.eval
-        .mockResolvedValueOnce(2)   // over cap
-        .mockResolvedValueOnce(1);  // rollback
+        .mockResolvedValueOnce(2) // over cap
+        .mockResolvedValueOnce(1); // rollback
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.resetAt).toBeDefined();
@@ -463,11 +550,12 @@ describe('PreferenceEnforcer', () => {
       mockPrefRepo.findOne.mockResolvedValue(
         makePrefs({ maxNotificationsPerDay: 1 }),
       );
-      mockRedis.eval
-        .mockResolvedValueOnce(2)
-        .mockResolvedValueOnce(1);
+      mockRedis.eval.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
 
-      const result = await service.canDeliverNotification('user-1', DeliveryChannel.IN_APP);
+      const result = await service.canDeliverNotification(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.resetAt).toBe('2026-06-16T00:00:00.000Z');
 
@@ -488,7 +576,11 @@ describe('PreferenceEnforcer', () => {
       );
       mockRedis.eval.mockResolvedValue(1);
 
-      const result = await service.shouldDeliver('user-1', EventType.CLAIM_CREATED, DeliveryChannel.IN_APP);
+      const result = await service.shouldDeliver(
+        'user-1',
+        EventType.CLAIM_CREATED,
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(true);
       expect(result.resetAt).toBeUndefined();
@@ -499,7 +591,11 @@ describe('PreferenceEnforcer', () => {
         makePrefs({ channels: { [DeliveryChannel.IN_APP]: false } as any }),
       );
 
-      const result = await service.shouldDeliver('user-1', EventType.CLAIM_CREATED, DeliveryChannel.IN_APP);
+      const result = await service.shouldDeliver(
+        'user-1',
+        EventType.CLAIM_CREATED,
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('disabled');
@@ -513,7 +609,11 @@ describe('PreferenceEnforcer', () => {
         }),
       );
 
-      const result = await service.shouldDeliver('user-1', EventType.CLAIM_CREATED, DeliveryChannel.IN_APP);
+      const result = await service.shouldDeliver(
+        'user-1',
+        EventType.CLAIM_CREATED,
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('disabled');
@@ -527,11 +627,20 @@ describe('PreferenceEnforcer', () => {
         makePrefs({
           channels: { [DeliveryChannel.EMAIL]: true } as any,
           categorySubscriptions: {},
-          quietHours: { enabled: true, startTime: '09:00', endTime: '17:00', timezone: 'UTC' },
+          quietHours: {
+            enabled: true,
+            startTime: '09:00',
+            endTime: '17:00',
+            timezone: 'UTC',
+          },
         }),
       );
 
-      const result = await service.shouldDeliver('user-1', EventType.CLAIM_CREATED, DeliveryChannel.EMAIL);
+      const result = await service.shouldDeliver(
+        'user-1',
+        EventType.CLAIM_CREATED,
+        DeliveryChannel.EMAIL,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('quiet hours');
@@ -548,10 +657,14 @@ describe('PreferenceEnforcer', () => {
         }),
       );
       mockRedis.eval
-        .mockResolvedValueOnce(6)   // over cap
-        .mockResolvedValueOnce(5);  // rollback
+        .mockResolvedValueOnce(6) // over cap
+        .mockResolvedValueOnce(5); // rollback
 
-      const result = await service.shouldDeliver('user-1', EventType.CLAIM_CREATED, DeliveryChannel.IN_APP);
+      const result = await service.shouldDeliver(
+        'user-1',
+        EventType.CLAIM_CREATED,
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('Daily limit reached');
@@ -567,10 +680,14 @@ describe('PreferenceEnforcer', () => {
         }),
       );
       mockRedis.eval
-        .mockResolvedValueOnce(3)   // email over cap
-        .mockResolvedValueOnce(2);  // rollback
+        .mockResolvedValueOnce(3) // email over cap
+        .mockResolvedValueOnce(2); // rollback
 
-      const result = await service.shouldDeliver('user-1', EventType.CLAIM_CREATED, DeliveryChannel.EMAIL);
+      const result = await service.shouldDeliver(
+        'user-1',
+        EventType.CLAIM_CREATED,
+        DeliveryChannel.EMAIL,
+      );
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('Daily email limit');
@@ -611,7 +728,10 @@ describe('PreferenceEnforcer', () => {
     it('saves updated preferences', async () => {
       const original = makePrefs();
       mockPrefRepo.findOne.mockResolvedValue(original);
-      mockPrefRepo.save.mockResolvedValue({ ...original, language: 'fr' } as any);
+      mockPrefRepo.save.mockResolvedValue({
+        ...original,
+        language: 'fr',
+      } as any);
 
       await service.updatePreferences('user-1', { language: 'fr' });
 
@@ -628,6 +748,15 @@ describe('PreferenceEnforcer', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PreferenceEnforcer,
+        {
+          provide: getRepositoryToken(DeliveryHistory),
+          useValue: { createQueryBuilder: jest.fn() },
+        },
+        { provide: getRepositoryToken(Notification), useValue: {} },
+        {
+          provide: RedisService,
+          useValue: { eval: jest.fn().mockResolvedValue(1) },
+        },
         {
           provide: getRepositoryToken(NotificationPreference),
           useValue: {
@@ -655,7 +784,9 @@ describe('PreferenceEnforcer', () => {
         },
       };
 
-      mockPreferenceRepository.findOne.mockResolvedValue(mockPreferences as any);
+      mockPreferenceRepository.findOne.mockResolvedValue(
+        mockPreferences as any,
+      );
 
       const result = await service.getPreferences('user-1');
 
@@ -692,7 +823,10 @@ describe('PreferenceEnforcer', () => {
         },
       } as any);
 
-      const result = await service.isChannelEnabled('user-1', DeliveryChannel.IN_APP);
+      const result = await service.isChannelEnabled(
+        'user-1',
+        DeliveryChannel.IN_APP,
+      );
 
       expect(result).toBe(true);
     });
@@ -706,7 +840,10 @@ describe('PreferenceEnforcer', () => {
         },
       } as any);
 
-      const result = await service.isChannelEnabled('user-1', DeliveryChannel.EMAIL);
+      const result = await service.isChannelEnabled(
+        'user-1',
+        DeliveryChannel.EMAIL,
+      );
 
       expect(result).toBe(false);
     });
@@ -719,7 +856,10 @@ describe('PreferenceEnforcer', () => {
         categorySubscriptions: { CLAIM_CREATED: true },
       } as any);
 
-      const result = await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED);
+      const result = await service.isCategoryEnabled(
+        'user-1',
+        EventType.CLAIM_CREATED,
+      );
 
       expect(result).toBe(true);
     });
@@ -730,7 +870,10 @@ describe('PreferenceEnforcer', () => {
         categorySubscriptions: {},
       } as any);
 
-      const result = await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED);
+      const result = await service.isCategoryEnabled(
+        'user-1',
+        EventType.CLAIM_CREATED,
+      );
 
       expect(result).toBe(true);
     });
@@ -741,7 +884,10 @@ describe('PreferenceEnforcer', () => {
         categorySubscriptions: { CLAIM_CREATED: false },
       } as any);
 
-      const result = await service.isCategoryEnabled('user-1', EventType.CLAIM_CREATED);
+      const result = await service.isCategoryEnabled(
+        'user-1',
+        EventType.CLAIM_CREATED,
+      );
 
       expect(result).toBe(false);
     });
@@ -1032,229 +1178,235 @@ describe('PreferenceEnforcer', () => {
     });
   });
 
-describe('updatePreferences', () => {
-  it('should update valid editable preferences', async () => {
-    const original = {
-      id: 'preference-1',
-      userId: 'user-1',
-      channels: {
-        [DeliveryChannel.IN_APP]: true,
-        [DeliveryChannel.EMAIL]: true,
-      },
-      categorySubscriptions: {},
-      language: 'en',
-      lastModifiedAt: new Date('2026-01-01T00:00:00Z'),
-    };
+  describe('updatePreferences', () => {
+    it('should update valid editable preferences', async () => {
+      const original = {
+        id: 'preference-1',
+        userId: 'user-1',
+        channels: {
+          [DeliveryChannel.IN_APP]: true,
+          [DeliveryChannel.EMAIL]: true,
+        },
+        categorySubscriptions: {},
+        language: 'en',
+        lastModifiedAt: new Date('2026-01-01T00:00:00Z'),
+      };
 
-    mockPreferenceRepository.findOne.mockResolvedValue(original as any);
-    mockPreferenceRepository.save.mockImplementation(
-      async (preference) => preference as NotificationPreference,
-    );
+      mockPreferenceRepository.findOne.mockResolvedValue(original as any);
+      mockPreferenceRepository.save.mockImplementation(
+        async (preference) => preference as NotificationPreference,
+      );
 
-    const updates: UpdatePreferenceSettingsDto = {
-      channels: {
-        [DeliveryChannel.IN_APP]: false,
-        [DeliveryChannel.EMAIL]: true,
-      },
-      categorySubscriptions: {
-        [EventType.CLAIM_CREATED]: false,
-      },
-      language: 'es',
-      quietHours: {
-        enabled: true,
-        startTime: '22:00',
-        endTime: '08:00',
-        timezone: 'UTC',
-      },
-      digestPreferences: {
-        enabled: true,
-        frequency: 'DAILY',
-        deliveryTime: '09:00',
-      },
-    };
+      const updates: UpdatePreferenceSettingsDto = {
+        channels: {
+          [DeliveryChannel.IN_APP]: false,
+          [DeliveryChannel.EMAIL]: true,
+        },
+        categorySubscriptions: {
+          [EventType.CLAIM_CREATED]: false,
+        },
+        language: 'es',
+        quietHours: {
+          enabled: true,
+          startTime: '22:00',
+          endTime: '08:00',
+          timezone: 'UTC',
+        },
+        digestPreferences: {
+          enabled: true,
+          frequency: 'DAILY',
+          deliveryTime: '09:00',
+        },
+      };
 
-    const result = await service.updatePreferences('user-1', updates);
+      const result = await service.updatePreferences('user-1', updates);
 
-    expect(result.channels[DeliveryChannel.IN_APP]).toBe(false);
-    expect(result.categorySubscriptions[EventType.CLAIM_CREATED]).toBe(false);
-    expect(result.language).toBe('es');
-    expect(result.quietHours).toEqual(updates.quietHours);
-    expect(result.digestPreferences).toEqual(updates.digestPreferences);
+      expect(result.channels[DeliveryChannel.IN_APP]).toBe(false);
+      expect(result.categorySubscriptions[EventType.CLAIM_CREATED]).toBe(false);
+      expect(result.language).toBe('es');
+      expect(result.quietHours).toEqual(updates.quietHours);
+      expect(result.digestPreferences).toEqual(updates.digestPreferences);
 
-    expect(mockPreferenceRepository.save).toHaveBeenCalledTimes(1);
-    expect(result.userId).toBe('user-1');
-  });
+      expect(mockPreferenceRepository.save).toHaveBeenCalledTimes(1);
+      expect(result.userId).toBe('user-1');
+    });
 
-  it('should preserve server-owned fields when malicious properties are submitted', async () => {
-    const original = {
-      id: 'preference-1',
-      userId: 'user-1',
-      user: { id: 'user-1' },
-      unsubscribeToken: 'original-token',
-      createdAt: new Date('2026-01-01T00:00:00Z'),
-      updatedAt: new Date('2026-01-02T00:00:00Z'),
-      lastModifiedAt: new Date('2026-01-03T00:00:00Z'),
-      channels: {
-        [DeliveryChannel.IN_APP]: true,
-      },
-      language: 'en',
-    };
+    it('should preserve server-owned fields when malicious properties are submitted', async () => {
+      const original = {
+        id: 'preference-1',
+        userId: 'user-1',
+        user: { id: 'user-1' },
+        unsubscribeToken: 'original-token',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        updatedAt: new Date('2026-01-02T00:00:00Z'),
+        lastModifiedAt: new Date('2026-01-03T00:00:00Z'),
+        channels: {
+          [DeliveryChannel.IN_APP]: true,
+        },
+        language: 'en',
+      };
 
-    mockPreferenceRepository.findOne.mockResolvedValue(original as any);
-    mockPreferenceRepository.save.mockImplementation(
-      async (preference) => preference as NotificationPreference,
-    );
+      mockPreferenceRepository.findOne.mockResolvedValue(original as any);
+      mockPreferenceRepository.save.mockImplementation(
+        async (preference) => preference as NotificationPreference,
+      );
 
-    // Simula una llamada que evita deliberadamente la validación HTTP del DTO.
-    const maliciousUpdates = {
-      language: 'es',
-      id: 'attacker-preference-id',
-      userId: 'user-2',
-      user: { id: 'user-2' },
-      unsubscribeToken: 'attacker-token',
-      createdAt: new Date('2030-01-01T00:00:00Z'),
-      updatedAt: new Date('2030-01-02T00:00:00Z'),
-      lastModifiedAt: new Date('2030-01-03T00:00:00Z'),
-    } as unknown as UpdatePreferenceSettingsDto;
+      // Simula una llamada que evita deliberadamente la validación HTTP del DTO.
+      const maliciousUpdates = {
+        language: 'es',
+        id: 'attacker-preference-id',
+        userId: 'user-2',
+        user: { id: 'user-2' },
+        unsubscribeToken: 'attacker-token',
+        createdAt: new Date('2030-01-01T00:00:00Z'),
+        updatedAt: new Date('2030-01-02T00:00:00Z'),
+        lastModifiedAt: new Date('2030-01-03T00:00:00Z'),
+      } as unknown as UpdatePreferenceSettingsDto;
 
-    const result = await service.updatePreferences(
-      'user-1',
-      maliciousUpdates,
-    );
+      const result = await service.updatePreferences(
+        'user-1',
+        maliciousUpdates,
+      );
 
-    expect(result.language).toBe('es');
+      expect(result.language).toBe('es');
 
-    expect(result.id).toBe('preference-1');
-    expect(result.userId).toBe('user-1');
-    expect(result.user).toEqual({ id: 'user-1' });
-    expect(result.unsubscribeToken).toBe('original-token');
-    expect(result.createdAt).toEqual(original.createdAt);
-    expect(result.updatedAt).toEqual(original.updatedAt);
+      expect(result.id).toBe('preference-1');
+      expect(result.userId).toBe('user-1');
+      expect(result.user).toEqual({ id: 'user-1' });
+      expect(result.unsubscribeToken).toBe('original-token');
+      expect(result.createdAt).toEqual(original.createdAt);
+      expect(result.updatedAt).toEqual(original.updatedAt);
 
-    // lastModifiedAt sí debe actualizarse, pero exclusivamente desde el servidor.
-    expect(result.lastModifiedAt).toBeInstanceOf(Date);
-    expect(result.lastModifiedAt).not.toEqual(
-      new Date('2030-01-03T00:00:00Z'),
-    );
+      // lastModifiedAt sí debe actualizarse, pero exclusivamente desde el servidor.
+      expect(result.lastModifiedAt).toBeInstanceOf(Date);
+      expect(result.lastModifiedAt).not.toEqual(
+        new Date('2030-01-03T00:00:00Z'),
+      );
 
-    expect(mockPreferenceRepository.save).toHaveBeenCalledWith(
-      expect.objectContaining({
+      expect(mockPreferenceRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'preference-1',
+          userId: 'user-1',
+          unsubscribeToken: 'original-token',
+        }),
+      );
+    });
+
+    it('should not reassign the preference to another user', async () => {
+      const original = {
+        id: 'preference-1',
+        userId: 'user-1',
+        channels: {
+          [DeliveryChannel.IN_APP]: true,
+        },
+        language: 'en',
+      };
+
+      mockPreferenceRepository.findOne.mockResolvedValue(original as any);
+      mockPreferenceRepository.save.mockImplementation(
+        async (preference) => preference as NotificationPreference,
+      );
+
+      const maliciousUpdates = {
+        userId: 'user-2',
+        language: 'es',
+      } as unknown as UpdatePreferenceSettingsDto;
+
+      const result = await service.updatePreferences(
+        'user-1',
+        maliciousUpdates,
+      );
+
+      expect(mockPreferenceRepository.findOne).toHaveBeenCalledWith({
+        where: { userId: 'user-1' },
+      });
+
+      expect(result.userId).toBe('user-1');
+      expect(mockPreferenceRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: 'user-1' }),
+      );
+    });
+
+    it('should preserve ownership and protected metadata during concurrent updates', async () => {
+      const original = {
         id: 'preference-1',
         userId: 'user-1',
         unsubscribeToken: 'original-token',
-      }),
-    );
-  });
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        updatedAt: new Date('2026-01-02T00:00:00Z'),
+        channels: {
+          [DeliveryChannel.IN_APP]: true,
+        },
+        language: 'en',
+      };
 
-  it('should not reassign the preference to another user', async () => {
-    const original = {
-      id: 'preference-1',
-      userId: 'user-1',
-      channels: {
-        [DeliveryChannel.IN_APP]: true,
-      },
-      language: 'en',
-    };
+      // Cada llamada recibe una instancia independiente, como ocurriría
+      // al cargar la entidad en dos operaciones separadas.
+      mockPreferenceRepository.findOne
+        .mockResolvedValueOnce({
+          ...original,
+          channels: { ...original.channels },
+        } as any)
+        .mockResolvedValueOnce({
+          ...original,
+          channels: { ...original.channels },
+        } as any);
 
-    mockPreferenceRepository.findOne.mockResolvedValue(original as any);
-    mockPreferenceRepository.save.mockImplementation(
-      async (preference) => preference as NotificationPreference,
-    );
+      mockPreferenceRepository.save.mockImplementation(
+        async (preference) => preference as NotificationPreference,
+      );
 
-    const maliciousUpdates = {
-      userId: 'user-2',
-      language: 'es',
-    } as unknown as UpdatePreferenceSettingsDto;
+      const [firstResult, secondResult] = await Promise.all([
+        service.updatePreferences('user-1', {
+          language: 'es',
+        }),
+        service.updatePreferences('user-1', {
+          channels: {
+            [DeliveryChannel.IN_APP]: false,
+          },
+        }),
+      ]);
 
-    const result = await service.updatePreferences(
-      'user-1',
-      maliciousUpdates,
-    );
+      for (const result of [firstResult, secondResult]) {
+        expect(result.id).toBe('preference-1');
+        expect(result.userId).toBe('user-1');
+        expect(result.unsubscribeToken).toBe('original-token');
+        expect(result.createdAt).toEqual(original.createdAt);
+      }
 
-    expect(mockPreferenceRepository.findOne).toHaveBeenCalledWith({
-      where: { userId: 'user-1' },
+      expect(mockPreferenceRepository.save).toHaveBeenCalledTimes(2);
     });
 
-    expect(result.userId).toBe('user-1');
-    expect(mockPreferenceRepository.save).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1' }),
-    );
-  });
+    it('should persist false values instead of ignoring them', async () => {
+      const original = {
+        id: 'preference-1',
+        userId: 'user-1',
+        channels: {
+          [DeliveryChannel.IN_APP]: true,
+        },
+        quietHours: { enabled: true },
+        digestPreferences: { enabled: true },
+        pushConfig: { enabled: true },
+      };
 
-  it('should preserve ownership and protected metadata during concurrent updates', async () => {
-    const original = {
-      id: 'preference-1',
-      userId: 'user-1',
-      unsubscribeToken: 'original-token',
-      createdAt: new Date('2026-01-01T00:00:00Z'),
-      updatedAt: new Date('2026-01-02T00:00:00Z'),
-      channels: {
-        [DeliveryChannel.IN_APP]: true,
-      },
-      language: 'en',
-    };
+      mockPreferenceRepository.findOne.mockResolvedValue(original as any);
+      mockPreferenceRepository.save.mockImplementation(
+        async (preference) => preference as NotificationPreference,
+      );
 
-    // Cada llamada recibe una instancia independiente, como ocurriría
-    // al cargar la entidad en dos operaciones separadas.
-    mockPreferenceRepository.findOne
-      .mockResolvedValueOnce({ ...original, channels: { ...original.channels } } as any)
-      .mockResolvedValueOnce({ ...original, channels: { ...original.channels } } as any);
-
-    mockPreferenceRepository.save.mockImplementation(
-      async (preference) => preference as NotificationPreference,
-    );
-
-    const [firstResult, secondResult] = await Promise.all([
-      service.updatePreferences('user-1', {
-        language: 'es',
-      }),
-      service.updatePreferences('user-1', {
+      const result = await service.updatePreferences('user-1', {
         channels: {
           [DeliveryChannel.IN_APP]: false,
         },
-      }),
-    ]);
+        quietHours: { enabled: false },
+        digestPreferences: { enabled: false },
+        pushConfig: { enabled: false },
+      });
 
-    for (const result of [firstResult, secondResult]) {
-      expect(result.id).toBe('preference-1');
-      expect(result.userId).toBe('user-1');
-      expect(result.unsubscribeToken).toBe('original-token');
-      expect(result.createdAt).toEqual(original.createdAt);
-    }
-
-    expect(mockPreferenceRepository.save).toHaveBeenCalledTimes(2);
-  });
-
-  it('should persist false values instead of ignoring them', async () => {
-    const original = {
-      id: 'preference-1',
-      userId: 'user-1',
-      channels: {
-        [DeliveryChannel.IN_APP]: true,
-      },
-      quietHours: { enabled: true },
-      digestPreferences: { enabled: true },
-      pushConfig: { enabled: true },
-    };
-
-    mockPreferenceRepository.findOne.mockResolvedValue(original as any);
-    mockPreferenceRepository.save.mockImplementation(
-      async (preference) => preference as NotificationPreference,
-    );
-
-    const result = await service.updatePreferences('user-1', {
-      channels: {
-        [DeliveryChannel.IN_APP]: false,
-      },
-      quietHours: { enabled: false },
-      digestPreferences: { enabled: false },
-      pushConfig: { enabled: false },
+      expect(result.channels[DeliveryChannel.IN_APP]).toBe(false);
+      expect(result.quietHours?.enabled).toBe(false);
+      expect(result.digestPreferences?.enabled).toBe(false);
+      expect(result.pushConfig?.enabled).toBe(false);
     });
-
-    expect(result.channels[DeliveryChannel.IN_APP]).toBe(false);
-    expect(result.quietHours?.enabled).toBe(false);
-    expect(result.digestPreferences?.enabled).toBe(false);
-    expect(result.pushConfig?.enabled).toBe(false);
   });
-});
 });

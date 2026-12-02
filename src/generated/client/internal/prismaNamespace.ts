@@ -80,12 +80,12 @@ export type PrismaVersion = {
 }
 
 /**
- * Prisma Client JS version: 7.10.0
- * Query Engine version: 0edf323efd1d98336f3f0a68684b56f689b900d3
+ * Prisma Client JS version: 7.10.1
+ * Query Engine version: d1b3f377ca835d73fd50954a5e22128b9ebdd6b8
  */
 export const prismaVersion: PrismaVersion = {
-  client: "7.10.0",
-  engine: "0edf323efd1d98336f3f0a68684b56f689b900d3"
+  client: "7.10.1",
+  engine: "d1b3f377ca835d73fd50954a5e22128b9ebdd6b8"
 }
 
 /**
@@ -426,7 +426,8 @@ export const ModelName = {
   DeadLetterReplay: 'DeadLetterReplay',
   DeadLetterReplayAudit: 'DeadLetterReplayAudit',
   WebhookProviderConfig: 'WebhookProviderConfig',
-  WebhookDelivery: 'WebhookDelivery'
+  WebhookDelivery: 'WebhookDelivery',
+  DisputeWorkflow: 'DisputeWorkflow'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -442,7 +443,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "wallet" | "sybilScore" | "sybilExplanation" | "sybilAppeal" | "worldIdVerification" | "conversation" | "message" | "aiMessageOperation" | "contextDocument" | "aiUsageMetric" | "analyticsEvent" | "metricAggregate" | "reportJob" | "monitoringMetric" | "outboxEvent" | "blockCursor" | "blockCursorAncestor" | "chainEvent" | "streamSession" | "streamEvent" | "streamBackfillRequest" | "featureFlag" | "featureFlagRollbackTarget" | "featureFlagAuditEvent" | "supportSubmission" | "deadLetterReplay" | "deadLetterReplayAudit" | "webhookProviderConfig" | "webhookDelivery"
+    modelProps: "user" | "wallet" | "sybilScore" | "sybilExplanation" | "sybilAppeal" | "worldIdVerification" | "conversation" | "message" | "aiMessageOperation" | "contextDocument" | "aiUsageMetric" | "analyticsEvent" | "metricAggregate" | "reportJob" | "monitoringMetric" | "outboxEvent" | "blockCursor" | "blockCursorAncestor" | "chainEvent" | "streamSession" | "streamEvent" | "streamBackfillRequest" | "featureFlag" | "featureFlagRollbackTarget" | "featureFlagAuditEvent" | "supportSubmission" | "deadLetterReplay" | "deadLetterReplayAudit" | "webhookProviderConfig" | "webhookDelivery" | "disputeWorkflow"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2666,6 +2667,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    DisputeWorkflow: {
+      payload: Prisma.$DisputeWorkflowPayload<ExtArgs>
+      fields: Prisma.DisputeWorkflowFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DisputeWorkflowFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DisputeWorkflowFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>
+        }
+        findFirst: {
+          args: Prisma.DisputeWorkflowFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DisputeWorkflowFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>
+        }
+        findMany: {
+          args: Prisma.DisputeWorkflowFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>[]
+        }
+        create: {
+          args: Prisma.DisputeWorkflowCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>
+        }
+        createMany: {
+          args: Prisma.DisputeWorkflowCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DisputeWorkflowCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>[]
+        }
+        delete: {
+          args: Prisma.DisputeWorkflowDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>
+        }
+        update: {
+          args: Prisma.DisputeWorkflowUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>
+        }
+        deleteMany: {
+          args: Prisma.DisputeWorkflowDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DisputeWorkflowUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DisputeWorkflowUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>[]
+        }
+        upsert: {
+          args: Prisma.DisputeWorkflowUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DisputeWorkflowPayload>
+        }
+        aggregate: {
+          args: Prisma.DisputeWorkflowAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDisputeWorkflow>
+        }
+        groupBy: {
+          args: Prisma.DisputeWorkflowGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DisputeWorkflowGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DisputeWorkflowCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DisputeWorkflowCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -3201,6 +3276,24 @@ export const WebhookDeliveryScalarFieldEnum = {
 export type WebhookDeliveryScalarFieldEnum = (typeof WebhookDeliveryScalarFieldEnum)[keyof typeof WebhookDeliveryScalarFieldEnum]
 
 
+export const DisputeWorkflowScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  releaseId: 'releaseId',
+  contractAddress: 'contractAddress',
+  claimId: 'claimId',
+  initiatorAddress: 'initiatorAddress',
+  reviewStatus: 'reviewStatus',
+  reviewedBy: 'reviewedBy',
+  reviewReason: 'reviewReason',
+  metadata: 'metadata',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DisputeWorkflowScalarFieldEnum = (typeof DisputeWorkflowScalarFieldEnum)[keyof typeof DisputeWorkflowScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -3215,6 +3308,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -3533,6 +3633,7 @@ export type GlobalOmitConfig = {
   deadLetterReplayAudit?: Prisma.DeadLetterReplayAuditOmit
   webhookProviderConfig?: Prisma.WebhookProviderConfigOmit
   webhookDelivery?: Prisma.WebhookDeliveryOmit
+  disputeWorkflow?: Prisma.DisputeWorkflowOmit
 }
 
 /* Types for Logging */

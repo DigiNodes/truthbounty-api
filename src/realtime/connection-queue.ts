@@ -128,16 +128,28 @@ export class ConnectionQueue<T = unknown> {
   private dropReason: QueueDropReason | undefined;
   private droppedCount = 0;
   private droppedBytes = 0;
-  private lastHeartbeatAat: number;
+  private lastHeartbeatAt: number;
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(options: ConnectionQueueOptions) {
-    if (!options || typeof options.connectionId !== 'string' || options.connectionId === '') {
+    if (
+      !options ||
+      typeof options.connectionId !== 'string' ||
+      options.connectionId === ''
+    ) {
       throw new TypeError('ConnectionQueue requires a non-empty connectionId');
     }
     this.connectionId = options.connectionId;
-    this.maxItems = normalizePositiveInt(options.maxItems, DEFAULT_MAX_ITEMS, 'maxItems');
-    this.maxBytes = normalizePositiveInt(options.maxBytes, DEFAULT_MAX_BYTES, 'maxBytes');
+    this.maxItems = normalizePositiveInt(
+      options.maxItems,
+      DEFAULT_MAX_ITEMS,
+      'maxItems',
+    );
+    this.maxBytes = normalizePositiveInt(
+      options.maxBytes,
+      DEFAULT_MAX_BYTES,
+      'maxBytes',
+    );
     this.heartbeatIntervalMs = normalizePositiveInt(
       options.heartbeatIntervalMs,
       DEFAULT_HEARTBEAT_INTERVAL_MS,
@@ -150,7 +162,7 @@ export class ConnectionQueue<T = unknown> {
     );
     this.now = options.now ?? (() => Date.now());
     this.onDrop = options.onDrop;
-    this.lastHeartbeatAat = this.now();
+    this.lastHeartbeatAt = this.now();
   }
 
   /** Current number of buffered items. */
@@ -188,7 +200,10 @@ export class ConnectionQueue<T = unknown> {
    * If either cap is exceeded, the consumer is dropped and the item is not
    * accepted. The payload is never logged - only metadata and byte counts.
    */
-  enqueue(payload: T, meta?: Omit<QueueEnvelopeMeta, 'sequence' | 'enqueuedAt' | 'bytes'>): EnqueueResult {
+  enqueue(
+    payload: T,
+    meta?: Omit<QueueEnvelopeMeta, 'sequence' | 'enqueuedAt' | 'bytes'>,
+  ): EnqueueResult {
     const sequence = this.nextSequence++;
     this.lastEnqueuedSequence = sequence;
 
@@ -272,7 +287,10 @@ export class ConnectionQueue<T = unknown> {
     this.heartbeatTimer = setInterval(() => {
       this.checkHeartbeat();
     }, this.heartbeatIntervalMs);
-    if (typeof (this.heartbeatTimer as { unref?: () => void }).unref === 'function') {
+    if (
+      typeof (this.heartbeatTimer as { unref?: () => void }).unref ===
+      'function'
+    ) {
       (this.heartbeatTimer as { unref: () => void }).unref();
     }
   }
@@ -326,7 +344,10 @@ export class ConnectionQueue<T = unknown> {
     return handoff;
   }
 
-  private dropWithReason(reason: QueueDropReason, prebuilt?: RecoveryHandoff): void {
+  private dropWithReason(
+    reason: QueueDropReason,
+    prebuilt?: RecoveryHandoff,
+  ): void {
     if (this.dropped) {
       return;
     }
@@ -378,7 +399,8 @@ function normalizePositiveInt(
  */
 function measureBytes(payload: unknown): number {
   try {
-    const serialized = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    const serialized =
+      typeof payload === 'string' ? payload : JSON.stringify(payload);
     if (typeof serialized === 'string') {
       return Buffer.byteLength(serialized, 'utf8');
     }

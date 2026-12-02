@@ -14,7 +14,9 @@ describe('VerificationEventPublisher', () => {
   let notificationPublisher: jest.Mocked<NotificationEventPublisher>;
   let canonicalEventRepo: jest.Mocked<Repository<CanonicalEvent>>;
   let verificationRoundRepo: jest.Mocked<Repository<ProjectVerificationRound>>;
-  let participantPositionRepo: jest.Mocked<Repository<ProjectParticipantPosition>>;
+  let participantPositionRepo: jest.Mocked<
+    Repository<ProjectParticipantPosition>
+  >;
   let userRepo: jest.Mocked<Repository<User>>;
   let mockEntityManager: jest.Mocked<EntityManager>;
 
@@ -133,8 +135,10 @@ describe('VerificationEventPublisher', () => {
     mockEntityManager = {
       getRepository: jest.fn((entity) => {
         if (entity === CanonicalEvent) return mockCanonicalEventRepo;
-        if (entity === ProjectVerificationRound) return mockVerificationRoundRepo;
-        if (entity === ProjectParticipantPosition) return mockParticipantPositionRepo;
+        if (entity === ProjectVerificationRound)
+          return mockVerificationRoundRepo;
+        if (entity === ProjectParticipantPosition)
+          return mockParticipantPositionRepo;
         if (entity === User) return mockUserRepo;
         return null;
       }),
@@ -166,12 +170,24 @@ describe('VerificationEventPublisher', () => {
       ],
     }).compile();
 
-    service = module.get<VerificationEventPublisher>(VerificationEventPublisher);
-    notificationPublisher = module.get(NotificationEventPublisher) as jest.Mocked<NotificationEventPublisher>;
-    canonicalEventRepo = module.get(getRepositoryToken(CanonicalEvent)) as jest.Mocked<Repository<CanonicalEvent>>;
-    verificationRoundRepo = module.get(getRepositoryToken(ProjectVerificationRound)) as jest.Mocked<Repository<ProjectVerificationRound>>;
-    participantPositionRepo = module.get(getRepositoryToken(ProjectParticipantPosition)) as jest.Mocked<Repository<ProjectParticipantPosition>>;
-    userRepo = module.get(getRepositoryToken(User)) as jest.Mocked<Repository<User>>;
+    service = module.get<VerificationEventPublisher>(
+      VerificationEventPublisher,
+    );
+    notificationPublisher = module.get(
+      NotificationEventPublisher,
+    ) as jest.Mocked<NotificationEventPublisher>;
+    canonicalEventRepo = module.get(
+      getRepositoryToken(CanonicalEvent),
+    ) as jest.Mocked<Repository<CanonicalEvent>>;
+    verificationRoundRepo = module.get(
+      getRepositoryToken(ProjectVerificationRound),
+    ) as jest.Mocked<Repository<ProjectVerificationRound>>;
+    participantPositionRepo = module.get(
+      getRepositoryToken(ProjectParticipantPosition),
+    ) as jest.Mocked<Repository<ProjectParticipantPosition>>;
+    userRepo = module.get(getRepositoryToken(User)) as jest.Mocked<
+      Repository<User>
+    >;
 
     jest.clearAllMocks();
   });
@@ -187,7 +203,9 @@ describe('VerificationEventPublisher', () => {
           logIndex: 0,
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockVerifierUser); // verifier (for exclusion)
@@ -248,7 +266,9 @@ describe('VerificationEventPublisher', () => {
           logIndex: 0,
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(null) // claim creator not found
           .mockResolvedValueOnce(mockVerifierUser); // verifier (for exclusion)
@@ -304,9 +324,16 @@ describe('VerificationEventPublisher', () => {
           stake: '2000',
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
-        verificationRoundRepo.find.mockResolvedValueOnce([round as ProjectVerificationRound]);
-        participantPositionRepo.find.mockResolvedValueOnce([position1, position2] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
+        verificationRoundRepo.find.mockResolvedValueOnce([
+          round as ProjectVerificationRound,
+        ]);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position1,
+          position2,
+        ] as ProjectParticipantPosition[]);
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockVerifierUser) // submitting verifier (position1)
@@ -329,7 +356,10 @@ describe('VerificationEventPublisher', () => {
 
         expect(notificationPublisher.publishEvent).toHaveBeenCalledWith(
           expect.objectContaining({
-            recipientIds: expect.arrayContaining(['creator-uuid', 'other-verifier-uuid']),
+            recipientIds: expect.arrayContaining([
+              'creator-uuid',
+              'other-verifier-uuid',
+            ]),
           }),
           mockEntityManager,
         );
@@ -380,11 +410,20 @@ describe('VerificationEventPublisher', () => {
           },
         ];
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
-        verificationRoundRepo.find.mockResolvedValueOnce([round1, round2] as ProjectVerificationRound[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
+        verificationRoundRepo.find.mockResolvedValueOnce([
+          round1,
+          round2,
+        ] as ProjectVerificationRound[]);
         participantPositionRepo.find
-          .mockResolvedValueOnce(positionsRound1 as ProjectParticipantPosition[])
-          .mockResolvedValueOnce(positionsRound2 as ProjectParticipantPosition[]);
+          .mockResolvedValueOnce(
+            positionsRound1 as ProjectParticipantPosition[],
+          )
+          .mockResolvedValueOnce(
+            positionsRound2 as ProjectParticipantPosition[],
+          );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockVerifierUser) // verifier from round1
@@ -407,7 +446,10 @@ describe('VerificationEventPublisher', () => {
 
         expect(notificationPublisher.publishEvent).toHaveBeenCalledWith(
           expect.objectContaining({
-            recipientIds: expect.arrayContaining(['creator-uuid', 'other-verifier-uuid']),
+            recipientIds: expect.arrayContaining([
+              'creator-uuid',
+              'other-verifier-uuid',
+            ]),
           }),
           mockEntityManager,
         );
@@ -424,14 +466,18 @@ describe('VerificationEventPublisher', () => {
           logIndex: 0,
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockVerifierUser); // verifier (for exclusion)
         verificationRoundRepo.find.mockResolvedValueOnce([]);
         (userRepo.createQueryBuilder as jest.Mock).mockReturnValue({
           where: jest.fn().mockReturnThis(),
-          getMany: jest.fn().mockResolvedValueOnce([mockModeratorUser, mockAdminUser]),
+          getMany: jest
+            .fn()
+            .mockResolvedValueOnce([mockModeratorUser, mockAdminUser]),
         });
 
         await service.publishVerificationCompleted(
@@ -465,7 +511,9 @@ describe('VerificationEventPublisher', () => {
           logIndex: 0,
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser)
           .mockResolvedValueOnce(mockVerifierUser);
@@ -475,7 +523,9 @@ describe('VerificationEventPublisher', () => {
           where: jest.fn().mockReturnThis(),
           getMany: jest.fn().mockResolvedValueOnce([]),
         };
-        (userRepo.createQueryBuilder as jest.Mock).mockReturnValue(mockQueryBuilder);
+        (userRepo.createQueryBuilder as jest.Mock).mockReturnValue(
+          mockQueryBuilder,
+        );
 
         await service.publishVerificationCompleted(
           ROUND_ID,
@@ -504,7 +554,9 @@ describe('VerificationEventPublisher', () => {
           logIndex: 0,
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockVerifierUser) // claim creator (same as verifier)
           .mockResolvedValueOnce(mockVerifierUser); // verifier (for exclusion)
@@ -554,9 +606,15 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
-        verificationRoundRepo.find.mockResolvedValueOnce([round as ProjectVerificationRound]);
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
+        verificationRoundRepo.find.mockResolvedValueOnce([
+          round as ProjectVerificationRound,
+        ]);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockCreatorUser) // creator as participant (duplicate)
@@ -578,14 +636,18 @@ describe('VerificationEventPublisher', () => {
 
         const call = notificationPublisher.publishEvent.mock.calls[0][0];
         // Should contain creator-uuid only once
-        const creatorCount = call.recipientIds.filter((id: string) => id === 'creator-uuid').length;
+        const creatorCount = call.recipientIds.filter(
+          (id: string) => id === 'creator-uuid',
+        ).length;
         expect(creatorCount).toBe(1);
       });
     });
 
     describe('getVerificationRecipients - Error Handling', () => {
       it('should fail closed on query errors and return empty recipients', async () => {
-        canonicalEventRepo.findOne.mockRejectedValueOnce(new Error('Database error'));
+        canonicalEventRepo.findOne.mockRejectedValueOnce(
+          new Error('Database error'),
+        );
 
         await service.publishVerificationCompleted(
           ROUND_ID,
@@ -610,7 +672,9 @@ describe('VerificationEventPublisher', () => {
           logIndex: 0,
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         verificationRoundRepo.find.mockResolvedValueOnce([]);
         userRepo.findOne.mockResolvedValueOnce(mockVerifierUser); // verifier (for exclusion)
         (userRepo.createQueryBuilder as jest.Mock).mockReturnValue({
@@ -657,9 +721,15 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
-        verificationRoundRepo.find.mockResolvedValueOnce([round as ProjectVerificationRound]);
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
+        verificationRoundRepo.find.mockResolvedValueOnce([
+          round as ProjectVerificationRound,
+        ]);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockOtherVerifierUser) // other verifier
@@ -690,11 +760,9 @@ describe('VerificationEventPublisher', () => {
             ]),
             metadata: {
               verificationId: ROUND_ID,
-              verifierId: VERIFIER_ADDRESS,
               claimId: CLAIM_ID,
               claimTitle: 'Test Claim Title',
               verdict: 'VERIFIED',
-              reasoning: 'Well-supported evidence',
               claimUrl: `https://truthbounty.io/claims/${CLAIM_ID}`,
             },
             sourceUserId: VERIFIER_ADDRESS,
@@ -759,8 +827,6 @@ describe('VerificationEventPublisher', () => {
       );
     });
   });
-});
-
   describe('publishVerificationContested', () => {
     describe('getContestationRecipients - Original Verifier Resolution', () => {
       it('should include original verifier from participant positions', async () => {
@@ -779,8 +845,12 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockVerifierUser) // original verifier
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
@@ -792,6 +862,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -802,7 +873,10 @@ describe('VerificationEventPublisher', () => {
         expect(notificationPublisher.publishEvent).toHaveBeenCalledWith(
           expect.objectContaining({
             eventType: EventType.VERIFICATION_CONTESTED,
-            recipientIds: expect.arrayContaining(['verifier-uuid', 'creator-uuid']),
+            recipientIds: expect.arrayContaining([
+              'verifier-uuid',
+              'creator-uuid',
+            ]),
           }),
           mockEntityManager,
         );
@@ -832,8 +906,12 @@ describe('VerificationEventPublisher', () => {
           },
         ];
 
-        participantPositionRepo.find.mockResolvedValueOnce(positions as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce(
+          positions as ProjectParticipantPosition[],
+        );
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockVerifierUser) // verifier 1
           .mockResolvedValueOnce(mockOtherVerifierUser) // verifier 2
@@ -846,6 +924,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -875,7 +954,9 @@ describe('VerificationEventPublisher', () => {
         };
 
         participantPositionRepo.find.mockResolvedValueOnce([]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockContesterUser); // contester (for exclusion)
@@ -886,6 +967,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -914,7 +996,9 @@ describe('VerificationEventPublisher', () => {
         };
 
         participantPositionRepo.find.mockResolvedValueOnce([]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockContesterUser); // contester (for exclusion)
@@ -925,6 +1009,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -951,6 +1036,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -980,19 +1066,26 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockVerifierUser) // original verifier
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockContesterUser); // contester (for exclusion)
         (userRepo.createQueryBuilder as jest.Mock).mockReturnValue({
           where: jest.fn().mockReturnThis(),
-          getMany: jest.fn().mockResolvedValueOnce([mockModeratorUser, mockAdminUser]),
+          getMany: jest
+            .fn()
+            .mockResolvedValueOnce([mockModeratorUser, mockAdminUser]),
         });
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1023,7 +1116,9 @@ describe('VerificationEventPublisher', () => {
         };
 
         participantPositionRepo.find.mockResolvedValueOnce([]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser)
           .mockResolvedValueOnce(mockContesterUser);
@@ -1032,10 +1127,13 @@ describe('VerificationEventPublisher', () => {
           where: jest.fn().mockReturnThis(),
           getMany: jest.fn().mockResolvedValueOnce([]),
         };
-        (userRepo.createQueryBuilder as jest.Mock).mockReturnValue(mockQueryBuilder);
+        (userRepo.createQueryBuilder as jest.Mock).mockReturnValue(
+          mockQueryBuilder,
+        );
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1067,8 +1165,12 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockContesterUser) // verifier (also contester)
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
@@ -1080,6 +1182,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1109,8 +1212,12 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockContesterUser) // verifier (contester)
           .mockResolvedValueOnce(mockContesterUser) // creator (contester)
@@ -1122,6 +1229,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1151,8 +1259,12 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockVerifierUser) // verifier
           .mockResolvedValueOnce(mockVerifierUser) // creator (same as verifier)
@@ -1164,6 +1276,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1173,17 +1286,22 @@ describe('VerificationEventPublisher', () => {
 
         const call = notificationPublisher.publishEvent.mock.calls[0][0];
         // Should contain verifier-uuid only once
-        const verifierCount = call.recipientIds.filter((id: string) => id === 'verifier-uuid').length;
+        const verifierCount = call.recipientIds.filter(
+          (id: string) => id === 'verifier-uuid',
+        ).length;
         expect(verifierCount).toBe(1);
       });
     });
 
     describe('getContestationRecipients - Error Handling', () => {
       it('should fail closed on query errors and return empty recipients', async () => {
-        participantPositionRepo.find.mockRejectedValueOnce(new Error('Database error'));
+        participantPositionRepo.find.mockRejectedValueOnce(
+          new Error('Database error'),
+        );
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1206,6 +1324,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1233,10 +1352,13 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
-          .mockResolvedValueOnce(null) // null verifier lookup
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
           .mockResolvedValueOnce(mockContesterUser); // contester (for exclusion)
         (userRepo.createQueryBuilder as jest.Mock).mockReturnValue({
@@ -1246,6 +1368,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1280,8 +1403,12 @@ describe('VerificationEventPublisher', () => {
           stake: '1000',
         };
 
-        participantPositionRepo.find.mockResolvedValueOnce([position] as ProjectParticipantPosition[]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        participantPositionRepo.find.mockResolvedValueOnce([
+          position,
+        ] as ProjectParticipantPosition[]);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockVerifierUser) // original verifier
           .mockResolvedValueOnce(mockCreatorUser) // claim creator
@@ -1293,6 +1420,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Disputed Claim Title',
           CONTESTER_ADDRESS,
@@ -1313,8 +1441,6 @@ describe('VerificationEventPublisher', () => {
               verificationId: ROUND_ID,
               claimId: CLAIM_ID,
               claimTitle: 'Disputed Claim Title',
-              contesterId: CONTESTER_ADDRESS,
-              reason: 'New evidence contradicts verdict',
               claimUrl: `https://truthbounty.io/claims/${CLAIM_ID}`,
             },
             sourceUserId: CONTESTER_ADDRESS,
@@ -1335,6 +1461,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1355,7 +1482,9 @@ describe('VerificationEventPublisher', () => {
         };
 
         participantPositionRepo.find.mockResolvedValueOnce([]);
-        canonicalEventRepo.findOne.mockResolvedValueOnce(evidenceEvent as CanonicalEvent);
+        canonicalEventRepo.findOne.mockResolvedValueOnce(
+          evidenceEvent as CanonicalEvent,
+        );
         userRepo.findOne
           .mockResolvedValueOnce(mockCreatorUser)
           .mockResolvedValueOnce(mockContesterUser);
@@ -1366,6 +1495,7 @@ describe('VerificationEventPublisher', () => {
 
         await service.publishVerificationContested(
           ROUND_ID,
+          VERIFIER_ADDRESS,
           CLAIM_ID,
           'Test Claim',
           CONTESTER_ADDRESS,
@@ -1379,7 +1509,9 @@ describe('VerificationEventPublisher', () => {
         expect(call.metadata).not.toHaveProperty('privateKey');
         expect(call.metadata).not.toHaveProperty('emailVerificationToken');
         expect(call.metadata).toHaveProperty('claimTitle');
-        expect(call.metadata).toHaveProperty('reason');
+        expect(call.metadata).not.toHaveProperty('reason');
+        expect(call.metadata).not.toHaveProperty('contesterId');
       });
     });
   });
+});

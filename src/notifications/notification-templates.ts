@@ -9,7 +9,10 @@ export interface NotificationTemplate {
   readonly body: string;
 }
 
-export type TemplateVariables = Record<string, string | number | boolean | null | undefined>;
+export type TemplateVariables = Record<
+  string,
+  string | number | boolean | null | undefined
+>;
 
 export type EventTemplateMap = Record<EventType, NotificationTemplate>;
 
@@ -25,7 +28,10 @@ export function escapeHtml(value: unknown): string {
   if (value === null || value === undefined) {
     return '';
   }
-  return String(value).replace(/[&<>"']/g, (char) => ESCAPE_HTML_ENTITIES[char] ?? char);
+  return String(value).replace(
+    /[&<>"']/g,
+    (char) => ESCAPE_HTML_ENTITIES[char] ?? char,
+  );
 }
 
 const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
@@ -46,14 +52,20 @@ export function escapeMarkdown(value: unknown): string {
   if (value === null || value === undefined) {
     return '';
   }
-  return String(value).replace(/[\\\\`$_*\[\]\(\)<>#!+-.|^${}|~]/g, (char) => `\\${char}`);
+  return String(value).replace(
+    /[\\\\`$_*\[\]\(\)<>#!+-.|^${}|~]/g,
+    (char) => `\\${char}`,
+  );
 }
 
 export function renderTemplate(
   template: string,
   variables: TemplateVariables,
-  channel: DeliveryChannel | NotificationChannel | string,
-  escaper: (value: unknown) => string = parseDeliveryChannel(channel) === DeliveryChannel.EMAIL ? escapeHtml : escapeMarkdown,
+  channel: DeliveryChannel | string,
+  escaper: (value: unknown) => string = parseDeliveryChannel(channel) ===
+  DeliveryChannel.EMAIL
+    ? escapeHtml
+    : escapeMarkdown,
 ): string {
   return template.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key: string) => {
     if (!Object.prototype.hasOwnProperty.call(variables, key)) {
@@ -133,7 +145,9 @@ export const EVENT_TEMPLATES: EventTemplateMap = {
 export function getTemplate(eventType: EventType): NotificationTemplate {
   const template = EVENT_TEMPLATES[eventType];
   if (!template) {
-    throw new Error(`No notification template registered for event type: ${eventType}`);
+    throw new Error(
+      `No notification template registered for event type: ${eventType}`,
+    );
   }
   return template;
 }

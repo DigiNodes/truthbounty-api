@@ -265,6 +265,7 @@ describe('runtime schema', () => {
     );
     const anthropic = parseRuntimeConfig({
       ...withoutProviders,
+      NODE_ENV: 'development',
       DEFAULT_LLM_PROVIDER: 'anthropic',
       ANTHROPIC_API_KEY: 'anthropic-credential',
     });
@@ -272,6 +273,7 @@ describe('runtime schema', () => {
     expect(anthropic.DEFAULT_LLM_PROVIDER).toBe('anthropic');
     const derived = parseRuntimeConfig({
       ...withoutProviders,
+      NODE_ENV: 'development',
       DEFAULT_LLM_PROVIDER: 'openai',
     });
     expect(derived.AI_PROVIDER).toBe('openai');
@@ -371,11 +373,27 @@ describe('startup snapshot', () => {
   });
   it('accepts a pinned matching release', () => {
     const read = jest.fn(() => release);
-    const snapshot = createRuntimeSnapshot(production, [], read);
+    // Release binding is independently testable in development. Local IPFS is
+    // the only implemented provider and deliberately prevents deployed startup.
+    const snapshot = createRuntimeSnapshot(
+      { ...production, NODE_ENV: 'development' },
+      [],
+      read,
+    );
     expect(snapshot.config.CONTRACT_RELEASE_ID).toBe('op-test-v1');
     expect(read).toHaveBeenCalledTimes(1);
     expect(Object.isFrozen(snapshot.environment)).toBe(true);
   });
+  it.each(['staging', 'production'])(
+    'rejects local IPFS before reading the release in %s',
+    (NODE_ENV) => {
+      const read = jest.fn(() => release);
+      expect(() =>
+        createRuntimeSnapshot({ ...production, NODE_ENV }, [], read),
+      ).toThrow('IPFS_PROVIDER: local storage forbidden');
+      expect(read).not.toHaveBeenCalled();
+    },
+  );
   it.each([
     { CONTRACT_RELEASE_ID: 'wrong-release' },
     { CHAIN_ID: '10' },

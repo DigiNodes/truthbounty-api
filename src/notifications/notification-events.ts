@@ -1,4 +1,5 @@
-import { NotificationCategory, NotificationChannel } from './notification-templates';
+import { NotificationChannel } from './notification-templates';
+import { NotificationCategory } from './enums/notification-category.enum';
 
 /**
  * Canonical event types for the notification subsystem.

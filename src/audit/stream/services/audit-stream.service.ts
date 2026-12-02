@@ -3,11 +3,13 @@ import * as crypto from 'crypto';
 import { AuditStreamStore } from '../stores/audit-stream.store';
 import { SecretAuditKeyRegistry } from '../key-registry/secret-audit-key-registry';
 import {
-  AuditStreamRecord,
-  AuditStreamCheckpoint,
   AuditStreamAppendResult,
   AuditStreamVerifyResult,
 } from '../audit-stream.types';
+import {
+  StoredAuditStreamRecord as AuditStreamRecord,
+  StoredAuditStreamCheckpoint as AuditStreamCheckpoint,
+} from '../stores/audit-stream-storage.types';
 
 @Injectable()
 export class AuditStreamService {
@@ -70,9 +72,7 @@ export class AuditStreamService {
     return this.store.getRecord(streamId, sequence);
   }
 
-  async createCheckpoint(
-    streamId: string,
-  ): Promise<AuditStreamCheckpoint> {
+  async createCheckpoint(streamId: string): Promise<AuditStreamCheckpoint> {
     const head = await this.store.getHead(streamId);
     if (!head) {
       throw new Error(`No records in stream ${streamId}`);
@@ -121,7 +121,10 @@ export class AuditStreamService {
         continue;
       }
 
-      const prevHash = i === 1 ? '0' : (await this.store.getRecord(streamId, i - 1))?.payloadHash || '';
+      const prevHash =
+        i === 1
+          ? '0'
+          : (await this.store.getRecord(streamId, i - 1))?.payloadHash || '';
       const result = await this.store.verify(streamId, i, prevHash);
 
       if (!result.valid) {
@@ -158,9 +161,10 @@ export class AuditStreamService {
     };
   }
 
-  async exportCheckpointForVerification(
-    streamId: string,
-  ): Promise<{ checkpoint: AuditStreamCheckpoint; records: AuditStreamRecord[] }> {
+  async exportCheckpointForVerification(streamId: string): Promise<{
+    checkpoint: AuditStreamCheckpoint;
+    records: AuditStreamRecord[];
+  }> {
     const checkpoint = await this.store.getLatestCheckpoint(streamId);
     if (!checkpoint) {
       throw new Error(`No checkpoint for stream ${streamId}`);

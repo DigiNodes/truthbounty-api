@@ -7,9 +7,14 @@ import {
   UseGuards,
   Logger,
 } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/jwt-auth.guard';
-import { CurrentUser } from '../../auth/decorators/current-user.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification } from '../entities/notification.entity';
@@ -84,7 +89,9 @@ export class NotificationsQueryController {
     status: 200,
     description: 'Count of unread notifications',
   })
-  async getUnreadCount(@CurrentUser('id') userId: string): Promise<{ count: number }> {
+  async getUnreadCount(
+    @CurrentUser('id') userId: string,
+  ): Promise<{ count: number }> {
     const count = await this.notificationRepository.count({
       where: { userId, read: false },
     });
@@ -119,7 +126,9 @@ export class NotificationsQueryController {
    */
   @Post('read-all')
   @ApiOperation({ summary: 'Mark all as read' })
-  async markAllAsRead(@CurrentUser('id') userId: string): Promise<{ updated: number }> {
+  async markAllAsRead(
+    @CurrentUser('id') userId: string,
+  ): Promise<{ updated: number }> {
     const result = await this.notificationRepository.update(
       { userId, read: false },
       { read: true, readAt: new Date() },

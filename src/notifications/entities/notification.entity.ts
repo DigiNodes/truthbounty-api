@@ -23,7 +23,10 @@ export enum NotificationType {
   SECURITY_ALERT = 'security_alert',
 }
 
-import { DeliveryChannel } from '../interfaces/notification.types';
+import {
+  DeliveryChannel,
+  DeliveryChannel as NotificationChannel,
+} from '../interfaces/notification.types';
 export { DeliveryChannel as NotificationChannel };
 
 export enum DeliveryStatus {

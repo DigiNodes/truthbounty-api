@@ -2,12 +2,17 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import { EmailChannel } from './email.channel';
 import { PreferenceEnforcer } from '../services/preference-enforcer.service';
+import { SmtpConfigService } from './smtp-config.service';
 
 describe('EmailChannel HTML document', () => {
   const channel = new EmailChannel(
     {} as HttpService,
     { get: jest.fn() } as unknown as ConfigService,
     {} as PreferenceEnforcer,
+    {
+      getConfig: () => null,
+      getErrors: () => [],
+    } as unknown as SmtpConfigService,
   );
   const build = (body: string, actionUrl?: string): string =>
     (

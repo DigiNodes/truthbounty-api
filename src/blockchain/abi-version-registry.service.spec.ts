@@ -248,6 +248,42 @@ describe('AbiVersionRegistryService', () => {
     });
   });
 
+  describe('canonical log identity', () => {
+    const identity = {
+      chainId: CHAIN_ID,
+      release: 'release-a',
+      blockHash: '0x' + '11'.repeat(32),
+      txHash: '0x' + '22'.repeat(32),
+      logIndex: 0,
+      decoderVersion: 'decoder-v1',
+    };
+
+    it('keeps duplicate deliveries stable', () => {
+      expect(service.canonicalLogIdentityKey({ ...identity })).toBe(
+        service.canonicalLogIdentityKey(identity),
+      );
+    });
+
+    it.each([
+      { release: 'release-b' },
+      { txHash: '0x' + '33'.repeat(32) },
+      { blockHash: '0x' + '44'.repeat(32) },
+      { decoderVersion: 'decoder-v2' },
+      { chainId: 11155420 },
+      { logIndex: 1 },
+    ])('separates distinct provenance %j', (change) => {
+      expect(
+        service.canonicalLogIdentityKey({ ...identity, ...change }),
+      ).not.toBe(service.canonicalLogIdentityKey(identity));
+    });
+
+    it('rejects a malformed transaction hash', () => {
+      expect(() =>
+        service.canonicalLogIdentityKey({ ...identity, txHash: 'invalid' }),
+      ).toThrow(BadRequestException);
+    });
+  });
+
   describe('listVersions', () => {
     it('returns all versions for a contract ordered by block', async () => {
       const versions = [

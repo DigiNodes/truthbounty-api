@@ -326,7 +326,11 @@ export class BlockchainController {
   async resumeStream(
     @Body() body: { resumeToken: string },
   ): Promise<StreamBackfillResponse> {
-    if (!body || typeof body.resumeToken !== 'string' || body.resumeToken.length === 0) {
+    if (
+      !body ||
+      typeof body.resumeToken !== 'string' ||
+      body.resumeToken.length === 0
+    ) {
       throw new HttpException(
         {
           error: 'invalid_resume_token',
@@ -525,7 +529,7 @@ export class BlockchainController {
           {
             ...baseVote,
             userId: 'user2',
-            verdict: 'ALSE',
+            verdict: 'FALSE',
             userReputation: 70,
             stakeAmount: '100',
           },

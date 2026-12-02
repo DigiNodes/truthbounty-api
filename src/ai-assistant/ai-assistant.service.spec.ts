@@ -3,7 +3,7 @@ import { AiAssistantService } from './ai-assistant.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { LlmProviderService } from './llm-provider.service';
 import { RagService } from './rag.service';
-import { SafetyGuardrailService } from './safety-guardrail.service';
+import { SafetyGuardrailService } from './services/safety-guardrail.service';
 import { AnalyticsConsentService } from '../analytics/analytics-consent.service';
 
 describe('AiAssistantService', () => {

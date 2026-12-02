@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { NotificationChannel, ChannelDeliveryResult, RenderedNotificationPayload } from './channel.interface';
+import {
+  NotificationChannel,
+  ChannelDeliveryResult,
+  RenderedNotificationPayload,
+} from './channel.interface';
 import { DeliveryChannel } from '../interfaces/notification.types';
 import { PreferenceEnforcer } from '../services/preference-enforcer.service';
 import { FcmConfigService } from './fcm-config.service';
@@ -8,9 +12,9 @@ import * as admin from 'firebase-admin';
 
 /**
  * PushChannel
- * 
+ *
  * Delivers mobile push notifications via Firebase Cloud Messaging (FCM) or other providers.
- * 
+ *
  * Features:
  * - Multi-device support (user can have multiple registered devices)
  * - Device token management
@@ -18,7 +22,7 @@ import * as admin from 'firebase-admin';
  * - Deep linking support (open specific screens)
  * - Badge and sound configuration
  * - Rate limiting per device
- * 
+ *
  * TODO: Implement FCM integration
  */
 @Injectable()
@@ -26,8 +30,8 @@ export class PushChannel implements NotificationChannel {
   readonly channelType: DeliveryChannel = DeliveryChannel.PUSH;
   private readonly logger = new Logger(PushChannel.name);
 
-  private readonly fcmServerKey: string;
-  private readonly fcmProjectId: string;
+  private readonly fcmServerKey: string | undefined;
+  private readonly fcmProjectId: string | undefined;
 
   constructor(
     private configService: ConfigService,
@@ -42,7 +46,9 @@ export class PushChannel implements NotificationChannel {
     return this.preferenceEnforcer.isChannelEnabled(userId, 'PUSH' as any);
   }
 
-  async send(payload: RenderedNotificationPayload): Promise<ChannelDeliveryResult> {
+  async send(
+    payload: RenderedNotificationPayload,
+  ): Promise<ChannelDeliveryResult> {
     try {
       // Fail-closed: Check FCM configuration
       const messaging = this.fcmConfig.getMessaging();
@@ -54,9 +60,14 @@ export class PushChannel implements NotificationChannel {
       }
 
       // Get user's registered device tokens
-      const preferences = await this.preferenceEnforcer.getPreferences(payload.userId);
+      const preferences = await this.preferenceEnforcer.getPreferences(
+        payload.userId,
+      );
 
-      if (!preferences.pushConfig?.deviceTokens || preferences.pushConfig.deviceTokens.length === 0) {
+      if (
+        !preferences.pushConfig?.deviceTokens ||
+        preferences.pushConfig.deviceTokens.length === 0
+      ) {
         return {
           success: false,
           error: 'User has no registered push devices',
@@ -75,7 +86,9 @@ export class PushChannel implements NotificationChannel {
         data: {
           eventType: payload.eventType,
           notificationId: payload.notificationId || '',
-          ...(payload.rendered.actionUrl && { actionUrl: payload.rendered.actionUrl }),
+          ...(payload.rendered.actionUrl && {
+            actionUrl: payload.rendered.actionUrl,
+          }),
         },
         android: {
           priority: 'high',
@@ -92,7 +105,7 @@ export class PushChannel implements NotificationChannel {
 
       // Send to all devices
       this.logger.debug(
-        `Sending FCM push to ${deviceTokens.length} devices for user ${payload.userId}`
+        `Sending FCM push to ${deviceTokens.length} devices for user ${payload.userId}`,
       );
 
       const response = await messaging.sendEachForMulticast(message);
@@ -102,10 +115,10 @@ export class PushChannel implements NotificationChannel {
       response.responses.forEach((resp, idx) => {
         if (!resp.success && resp.error) {
           const errorCode = resp.error.code;
-          
+
           // Log error without exposing device token (only first 10 chars)
           this.logger.debug(
-            `FCM delivery failed for device ${deviceTokens[idx].substring(0, 10)}...: ${errorCode}`
+            `FCM delivery failed for device ${deviceTokens[idx].substring(0, 10)}...: ${errorCode}`,
           );
 
           // Identify invalid/unregistered tokens for cleanup
@@ -160,7 +173,7 @@ export class PushChannel implements NotificationChannel {
         {
           errorCode: error.code,
           userId: payload.userId,
-        }
+        },
       );
 
       return {
@@ -173,20 +186,24 @@ export class PushChannel implements NotificationChannel {
   /**
    * Clean up invalid/unregistered device tokens.
    * Removes tokens that FCM reports as invalid to prevent future failures.
-   * 
+   *
    * Security: Logs token count but never logs full token values.
    */
-  private async cleanupInvalidTokens(userId: string, invalidTokens: string[]): Promise<void> {
+  private async cleanupInvalidTokens(
+    userId: string,
+    invalidTokens: string[],
+  ): Promise<void> {
     try {
       const preferences = await this.preferenceEnforcer.getPreferences(userId);
-      
+
       if (preferences.pushConfig?.deviceTokens) {
         const originalCount = preferences.pushConfig.deviceTokens.length;
-        
+
         // Filter out invalid tokens
-        preferences.pushConfig.deviceTokens = preferences.pushConfig.deviceTokens.filter(
-          token => !invalidTokens.includes(token)
-        );
+        preferences.pushConfig.deviceTokens =
+          preferences.pushConfig.deviceTokens.filter(
+            (token) => !invalidTokens.includes(token),
+          );
 
         await this.preferenceEnforcer.updatePreferences(userId, preferences);
 
@@ -195,19 +212,21 @@ export class PushChannel implements NotificationChannel {
 
         this.logger.log(
           `Cleaned up ${cleanedCount} invalid FCM tokens for user ${userId} ` +
-          `(${remainingCount} devices remaining)`
+            `(${remainingCount} devices remaining)`,
         );
       }
     } catch (error) {
       this.logger.error(
         `Failed to cleanup invalid FCM tokens for user ${userId}: ${error.message}`,
-        error.stack
+        error.stack,
       );
       // Don't throw - token cleanup is best-effort
     }
   }
 
-  async validateConfig(userId: string): Promise<{ valid: boolean; errors: string[] }> {
+  async validateConfig(
+    userId: string,
+  ): Promise<{ valid: boolean; errors: string[] }> {
     const errors: string[] = [];
 
     // Check FCM configuration
@@ -220,7 +239,10 @@ export class PushChannel implements NotificationChannel {
     // Check user has registered devices
     const preferences = await this.preferenceEnforcer.getPreferences(userId);
 
-    if (!preferences.pushConfig?.deviceTokens || preferences.pushConfig.deviceTokens.length === 0) {
+    if (
+      !preferences.pushConfig?.deviceTokens ||
+      preferences.pushConfig.deviceTokens.length === 0
+    ) {
       errors.push('No registered push devices');
     }
 
@@ -229,7 +251,9 @@ export class PushChannel implements NotificationChannel {
     for (const token of deviceTokens) {
       if (!token || token.length < 10) {
         // Log only first 10 chars for debugging, never full token
-        errors.push(`Invalid device token format: ${token.substring(0, 10)}...`);
+        errors.push(
+          `Invalid device token format: ${token.substring(0, 10)}...`,
+        );
       }
     }
 
@@ -240,13 +264,17 @@ export class PushChannel implements NotificationChannel {
    * Register device token for user
    * Called when user registers from mobile client
    */
-  async registerDeviceToken(userId: string, deviceToken: string): Promise<void> {
+  async registerDeviceToken(
+    userId: string,
+    deviceToken: string,
+  ): Promise<void> {
     const preferences = await this.preferenceEnforcer.getPreferences(userId);
 
     if (!preferences.pushConfig) {
       preferences.pushConfig = { enabled: true, deviceTokens: [] };
     }
 
+    preferences.pushConfig.deviceTokens ??= [];
     if (!preferences.pushConfig.deviceTokens.includes(deviceToken)) {
       preferences.pushConfig.deviceTokens.push(deviceToken);
       await this.preferenceEnforcer.updatePreferences(userId, preferences);
@@ -257,13 +285,17 @@ export class PushChannel implements NotificationChannel {
   /**
    * Unregister device token
    */
-  async unregisterDeviceToken(userId: string, deviceToken: string): Promise<void> {
+  async unregisterDeviceToken(
+    userId: string,
+    deviceToken: string,
+  ): Promise<void> {
     const preferences = await this.preferenceEnforcer.getPreferences(userId);
 
     if (preferences.pushConfig?.deviceTokens) {
-      preferences.pushConfig.deviceTokens = preferences.pushConfig.deviceTokens.filter(
-        (token) => token !== deviceToken,
-      );
+      preferences.pushConfig.deviceTokens =
+        preferences.pushConfig.deviceTokens.filter(
+          (token) => token !== deviceToken,
+        );
       await this.preferenceEnforcer.updatePreferences(userId, preferences);
       this.logger.debug(`Unregistered push device for ${userId}`);
     }

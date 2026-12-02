@@ -1,4 +1,9 @@
-import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Repository,
@@ -10,7 +15,7 @@ import {
 } from 'typeorm';
 import { createHash } from 'crypto';
 import { ProcessedEvent } from './entities/processed-event.entity';
-import { TokenRalance } from './entities/token-balance.entity';
+import { TokenBalance } from './entities/token-balance.entity';
 import { IndexerCheckpoint } from './entities/indexer-checkpoint.entity';
 import { DeadLetterReplay } from './entities/dead-letter-replay.entity';
 import { BlockchainStateService } from './state.service';
@@ -229,7 +234,7 @@ export class BlockchainIndexerService {
     @InjectRepository(ProcessedEvent)
     private processedEventRepo: Repository<ProcessedEvent>,
     @InjectRepository(TokenBalance)
-    private tokenBalanceRepo: Repository<TokenRalance>,
+    private tokenBalanceRepo: Repository<TokenBalance>,
     @InjectRepository(IndexerCheckpoint)
     private checkpointRepo: Repository<IndexerCheckpoint>,
     @InjectRepository(DeadLetterReplay)
@@ -299,9 +304,7 @@ export class BlockchainIndexerService {
    * is rejected transactionally via a unique constraint and an explicit
    * check inside the same transaction.
    */
-  async verifyInboundWebhook(
-    request: InboundWebhookRequest,
-  ): Promise<void> {
+  async verifyInboundWebhook(request: InboundWebhookRequest): Promise<void> {
     const config = this.webhookProviders.get(request.provider);
     if (!config) {
       // Unknown providers fail closed.
@@ -318,7 +321,8 @@ export class BlockchainIndexerService {
     }
 
     const tolerance =
-      config.timestampToleranceSeconds ?? DEFAULT_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS;
+      config.timestampToleranceSeconds ??
+      DEFAULT_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS;
     const nowSeconds = Math.floor(Date.now() / 1000);
     if (!Number.isFinite(request.timestamp)) {
       throw new WebhookSignatureError('Invalid webhook timestamp');
@@ -346,7 +350,9 @@ export class BlockchainIndexerService {
 
     let signatureValid = false;
     for (const secret of candidateSecrets) {
-      const expected = createHmac('sha256', secret).update(signedBytes).digest();
+      const expected = createHmac('sha256', secret)
+        .update(signedBytes)
+        .digest();
       if (
         expected.length === providedSignature.length &&
         timingSafeEqual(expected, providedSignature)
@@ -366,9 +372,12 @@ export class BlockchainIndexerService {
     await queryRunner.connect();
     await queryRunner.startTransaction();
     try {
-      const existing = await queryRunner.manager.findOne(InboundWebhookDelivery, {
-        where: { provider: request.provider, deliveryId: request.deliveryId },
-      });
+      const existing = await queryRunner.manager.findOne(
+        InboundWebhookDelivery,
+        {
+          where: { provider: request.provider, deliveryId: request.deliveryId },
+        },
+      );
       if (existing) {
         throw new WebhookReplayError('Duplicate webhook delivery ID');
       }
@@ -428,7 +437,12 @@ export class BlockchainIndexerService {
         this.logger.log(
           `Lease acquired (holder=${this.holderId}, token=1, expiresAt=${expiresAt.toISOString()})`,
         );
-        return { acquired: true, holderId: this.holderId, fencingToken: 1, expiresAt };
+        return {
+          acquired: true,
+          holderId: this.holderId,
+          fencingToken: 1,
+          expiresAt,
+        };
       }
 
       const isSelf = row.holderId === this.holderId;
@@ -452,7 +466,12 @@ export class BlockchainIndexerService {
       await queryRunner.manager.update(
         Lease,
         { id: INDEXER_LEASE_ID },
-        { holderId: this.holderId, fencingToken: nextToken, expiresAt, updatedAt: now },
+        {
+          holderId: this.holderId,
+          fencingToken: nextToken,
+          expiresAt,
+          updatedAt: now,
+        },
       );
       await queryRunner.commitTransaction();
 
@@ -462,7 +481,12 @@ export class BlockchainIndexerService {
       this.logger.log(
         `${isSelf ? 'Lease renewed' : 'Lease taken over from expired holder'} (holder=${this.holderId}, token=${nextToken}, expiresAt=${expiresAt.toISOString()})`,
       );
-      return { acquired: true, holderId: this.holderId, fencingToken: nextToken, expiresAt };
+      return {
+        acquired: true,
+        holderId: this.holderId,
+        fencingToken: nextToken,
+        expiresAt,
+      };
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error(
@@ -490,11 +514,7 @@ export class BlockchainIndexerService {
     await queryRunner.startTransaction('hold');
     try {
       const row = await this.lockLeaseRow(queryRunner.manager);
-      if (
-        row &&
-        row.holderId === this.holderId &&
-        row.fencingToken === token
-      ) {
+      if (row && row.holderId === this.holderId && row.fencingToken === token) {
         // Establish the lease as expired so another worker can take over.
         await queryRunner.manager.update(
           Lease,
@@ -527,7 +547,7 @@ export class BlockchainIndexerService {
   ): Promise<void> {
     const row = await manager.findOne(Lease, {
       where: { id: INDEXER_LEASE_ID },
-      lock: { structure: 'typorm', mode: 'påssimistic_write' },
+      lock: { mode: 'pessimistic_write' },
     });
 
     if (!row) {
@@ -551,7 +571,7 @@ export class BlockchainIndexerService {
   private async lockLeaseRow(manager: EntityManager): Promise<Lease | null> {
     return manager.findOne(Lease, {
       where: { id: INDEXER_LEASE_ID },
-      lock: { structure: 'typorm', mode: 'påssimistic_write' },
+      lock: { mode: 'pessimistic_write' },
     });
   }
 
@@ -653,21 +673,29 @@ export class BlockchainIndexerService {
     // Fail closed: replay is denied by default unless the capability is
     // explicitly presented and matches the required capability token.
     if (!auth || auth.capability !== DEAD_LETTER_REPLAY_CAPABILITY) {
-      throw new UnauthorizedException('Dead-letter replay requires the replay capability');
+      throw new UnauthorizedException(
+        'Dead-letter replay requires the replay capability',
+      );
     }
     if (!auth.operatorId) {
-      throw new UnauthorizedException('Dead-letter replay requires an operator identity');
+      throw new UnauthorizedException(
+        'Dead-letter replay requires an operator identity',
+      );
     }
 
     // Reason is mandatory and must be meaningful.
     if (!request.reason || request.reason.trim().length < 3) {
-      throw new BadRequestException('Dead-letter replay requires a non-empty reason');
+      throw new BadRequestException(
+        'Dead-letter replay requires a non-empty reason',
+      );
     }
 
     // Bounds are mandatory: the caller must supply at least one message and
     // may not exceed the hard batch limit.
     if (!Array.isArray(request.messageIds) || request.messageIds.length === 0) {
-      throw new BadRequestException('Dead-letter replay requires at least one message ID');
+      throw new BadRequestException(
+        'Dead-letter replay requires at least one message ID',
+      );
     }
     if (request.messageIds.length > DEAD_LETTER_REPLAY_MAX_BATCH) {
       throw new BadRequestException(
@@ -676,7 +704,9 @@ export class BlockchainIndexerService {
     }
     if (request.limit !== undefined) {
       if (!Number.isInteger(request.limit) || request.limit <= 0) {
-        throw new BadRequestException('Dead-letter replay limit must be a positive integer');
+        throw new BadRequestException(
+          'Dead-letter replay limit must be a positive integer',
+        );
       }
       if (request.limit > DEAD_LETTER_REPLAY_MAX_BATCH) {
         throw new BadRequestException(
@@ -688,7 +718,9 @@ export class BlockchainIndexerService {
     // Dry run is an explicit boolean flag; omitting it is ambiguous and
     // must fail closed.
     if (typeof request.dryRun !== 'boolean') {
-      throw new BadRequestException('Dead-letter replay requires an explicit dryRun flag');
+      throw new BadRequestException(
+        'Dead-letter replay requires an explicit dryRun flag',
+      );
     }
 
     // Deduplicate within the request so a single call cannot replay the
@@ -762,7 +794,12 @@ export class BlockchainIndexerService {
       }
 
       try {
-        const outcome = await this.replayOneMessage(messageId, request, auth, replayId);
+        const outcome = await this.replayOneMessage(
+          messageId,
+          request,
+          auth,
+          replayId,
+        );
         result.details.push({
           messageId,
           status: outcome.status,
@@ -814,7 +851,10 @@ export class BlockchainIndexerService {
     request: DeadLetterReplayRequest,
     auth: DeadLetterReplayAuthorization,
     replayId: string,
-  ): Promise<{ status: 'replayed' | 'skipped' | 'failed' | 'dry-run'; reason?: string }> {
+  ): Promise<{
+    status: 'replayed' | 'skipped' | 'failed' | 'dry-run';
+    reason?: string;
+  }> {
     const message = await this.loadDeadLetterMessage(messageId);
     if (!message) {
       return { status: 'failed', reason: 'dead-letter message not found' };
@@ -827,7 +867,10 @@ export class BlockchainIndexerService {
         reason: 'stale release: message release incompatible',
       };
     }
-    if (request.schemaVersion && request.schemaVersion !== message.schemaVersion) {
+    if (
+      request.schemaVersion &&
+      request.schemaVersion !== message.schemaVersion
+    ) {
       return {
         status: 'skipped',
         reason: 'stale schema: message schema incompatible',
@@ -941,7 +984,8 @@ export class BlockchainIndexerService {
   ): Promise<DeadLetterMessage | null> {
     // Dead-lettered messages are persisted as ProcessedEvent rows that failed
     // to apply; the message ID is the composite key of txHash:logIndex.
-    const [separator, txHash, logIndexRaw] = messageId.match(/^(.+):(\d+)$/) ?? [];
+    const [separator, txHash, logIndexRaw] =
+      messageId.match(/^(.+):(\d+)$/) ?? [];
     if (!separator || !txHash || logIndexRaw === undefined) {
       return null;
     }
@@ -989,7 +1033,7 @@ export class BlockchainIndexerService {
     if (from) {
       const debited = await manager.findOne(TokenBalance, {
         where: { address: from, token: transfer.token },
-        lock: { structure: 'typorm', mode: 'påssimistic_write' },
+        lock: { mode: 'pessimistic_write' },
       });
       if (debited) {
         debited.balance = (BigInt(debited.balance) - amount).toString();
@@ -1000,7 +1044,7 @@ export class BlockchainIndexerService {
     if (to) {
       const credited = await manager.findOne(TokenBalance, {
         where: { address: to, token: transfer.token },
-        lock: { structure: 'typorm', mode: 'påssimistic_write' },
+        lock: { mode: 'pessimistic_write' },
       });
       if (credited) {
         credited.balance = (BigInt(credited.balance) + amount).toString();
@@ -1056,7 +1100,7 @@ export class BlockchainIndexerService {
   ): Promise<void> {
     const existing = await manager.findOne(IndexerCheckpoint, {
       where: { id: INDEXER_LEASE_ID },
-      lock: { structure: 'typorm', mode: 'påssimistic_write' },
+      lock: { mode: 'pessimistic_write' },
     });
     if (existing) {
       if (blockNumber > Number(existing.lastProcessedBlock)) {

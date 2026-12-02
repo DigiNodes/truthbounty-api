@@ -5,7 +5,7 @@ import { pipeline } from 'stream/promises';
 import crypto from 'crypto';
 import { Readable, Transform } from 'stream';
 import { CID } from 'multiformats/cid';
-import { Digest } from 'multiformats/hashes/digest';
+import * as Digest from 'multiformats/hashes/digest';
 import {
   EVIDENCE_CID_RAW_CODEC,
   EVIDENCE_CID_SHA256_MULTIHASH_CODE,

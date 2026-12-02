@@ -12,6 +12,7 @@ export interface ChannelDeliveryResult {
   error?: string;
   deliveryTimestamp?: Date;
   channelMessageId?: string; // Channel-specific message ID for tracking
+  metadata?: Record<string, unknown>;
 }
 
 /**

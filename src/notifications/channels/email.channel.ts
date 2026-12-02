@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
-import { NotificationChannel, ChannelDeliveryResult, RenderedNotificationPayload } from './channel.interface';
+import {
+  NotificationChannel,
+  ChannelDeliveryResult,
+  RenderedNotificationPayload,
+} from './channel.interface';
 import { DeliveryChannel } from '../interfaces/notification.types';
 import { PreferenceEnforcer } from '../services/preference-enforcer.service';
 import { firstValueFrom } from 'rxjs';
@@ -11,14 +15,14 @@ import { SmtpConfigService } from './smtp-config.service';
 
 /**
  * EmailChannel
- * 
+ *
  * Sends notifications via email through a configured email service.
  * Supports multiple providers:
  * - SMTP (direct mail server)
  * - Mailgun
  * - SendGrid
  * - AWS SES
- * 
+ *
  * Features:
  * - Template-based HTML emails
  * - Rate limiting (max emails per day)
@@ -75,11 +79,11 @@ export class EmailChannel implements NotificationChannel {
    */
   private initializeSmtpTransporter(): void {
     const smtpConfig = this.smtpConfigService.getConfig();
-    
+
     if (!smtpConfig) {
       const errors = this.smtpConfigService.getErrors();
       this.logger.warn(
-        `SMTP not configured properly: ${errors.join(', ')}. Email delivery via SMTP will fail.`
+        `SMTP not configured properly: ${errors.join(', ')}. Email delivery via SMTP will fail.`,
       );
       return;
     }
@@ -94,19 +98,19 @@ export class EmailChannel implements NotificationChannel {
           pass: smtpConfig.auth.pass,
         },
         connectionTimeout: smtpConfig.connectionTimeout,
-        greetingsTimeout: smtpConfig.greetingsTimeout,
+        greetingTimeout: smtpConfig.greetingsTimeout,
         pool: true, // Use connection pooling
         maxConnections: 5,
         maxMessages: 100,
       });
 
       this.logger.log(
-        `SMTP transporter initialized: ${smtpConfig.host}:${smtpConfig.port} (secure: ${smtpConfig.secure})`
+        `SMTP transporter initialized: ${smtpConfig.host}:${smtpConfig.port} (secure: ${smtpConfig.secure})`,
       );
     } catch (error) {
       this.logger.error(
         `Failed to initialize SMTP transporter: ${error.message}`,
-        error.stack
+        error.stack,
       );
       this.smtpTransporter = null;
     }
@@ -116,10 +120,14 @@ export class EmailChannel implements NotificationChannel {
     return this.preferenceEnforcer.isChannelEnabled(userId, 'EMAIL' as any);
   }
 
-  async send(payload: RenderedNotificationPayload): Promise<ChannelDeliveryResult> {
+  async send(
+    payload: RenderedNotificationPayload,
+  ): Promise<ChannelDeliveryResult> {
     try {
       // Get user's email address
-      const toEmail = await this.preferenceEnforcer.getNotificationEmail(payload.userId);
+      const toEmail = await this.preferenceEnforcer.getNotificationEmail(
+        payload.userId,
+      );
 
       if (!toEmail) {
         return {
@@ -135,7 +143,8 @@ export class EmailChannel implements NotificationChannel {
       const emailData = {
         to: toEmail,
         from: this.fromAddress,
-        subject: payload.rendered.subject || `TruthBounty: ${payload.eventType}`,
+        subject:
+          payload.rendered.subject || `TruthBounty: ${payload.eventType}`,
         html: this.buildHtmlEmail(
           payload.rendered.html || payload.rendered.body,
           payload.rendered.actionUrl,
@@ -183,7 +192,9 @@ export class EmailChannel implements NotificationChannel {
     }
   }
 
-  async validateConfig(userId: string): Promise<{ valid: boolean; errors: string[] }> {
+  async validateConfig(
+    userId: string,
+  ): Promise<{ valid: boolean; errors: string[] }> {
     const errors: string[] = [];
 
     // Check if provider is configured
@@ -235,6 +246,9 @@ export class EmailChannel implements NotificationChannel {
    * Send via Mailgun API
    */
   private async sendViaMailgun(emailData: any): Promise<string> {
+    if (!this.mailgunKey || !this.mailgunDomain) {
+      throw new Error('Mailgun credentials are not configured');
+    }
     const data = new URLSearchParams();
     data.append('from', emailData.from);
     data.append('to', emailData.to);
@@ -288,9 +302,9 @@ export class EmailChannel implements NotificationChannel {
   /**
    * Send via SMTP using nodemailer.
    * Returns provider-confirmed message ID or throws on failure.
-   * 
+   *
    * Security: Never logs SMTP credentials. Redacts recipient email from logs.
-   * 
+   *
    * Error Classification:
    * - Connection timeout: retryable
    * - Authentication failure: permanent
@@ -331,7 +345,7 @@ export class EmailChannel implements NotificationChannel {
           messageId: info.messageId,
           accepted: info.accepted?.length || 0,
           rejected: info.rejected?.length || 0,
-        }
+        },
       );
 
       return info.messageId;
@@ -348,7 +362,7 @@ export class EmailChannel implements NotificationChannel {
           isRetryable,
           command: error.command,
           // Never log credentials or recipient email
-        }
+        },
       );
 
       throw error;
@@ -357,7 +371,7 @@ export class EmailChannel implements NotificationChannel {
 
   /**
    * Classify SMTP errors as retryable or permanent.
-   * 
+   *
    * Retryable: Connection timeout, temporary server errors
    * Permanent: Authentication failure, invalid recipient, TLS errors
    */
@@ -366,8 +380,12 @@ export class EmailChannel implements NotificationChannel {
     const responseCode = error.responseCode || 0;
 
     // Connection/timeout errors - retryable
-    if (errorCode === 'ETIMEDOUT' || errorCode === 'ECONNECTION' || 
-        errorCode === 'ESOCKET' || errorCode === 'ECONNREFUSED') {
+    if (
+      errorCode === 'ETIMEDOUT' ||
+      errorCode === 'ECONNECTION' ||
+      errorCode === 'ESOCKET' ||
+      errorCode === 'ECONNREFUSED'
+    ) {
       return true;
     }
 
@@ -398,7 +416,11 @@ export class EmailChannel implements NotificationChannel {
   /**
    * Build HTML email with header, body, footer, and unsubscribe link
    */
-  private buildHtmlEmail(body: string, actionUrl?: string, unsubscribeToken?: string): string {
+  private buildHtmlEmail(
+    body: string,
+    actionUrl?: string,
+    unsubscribeToken?: string,
+  ): string {
     const safeActionUrl = sanitizeActionUrl(actionUrl);
     return `
 <!DOCTYPE html>

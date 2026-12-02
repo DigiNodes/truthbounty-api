@@ -27,7 +27,7 @@ export interface PendingEvent {
   data: Record<string, any>;
   transactionHash: string;
   logIndex: number;
-  status: 'Pending' | 'confirmed' | 'orphaned';
+  status: 'pending' | 'confirmed' | 'orphaned';
   confirmations: number;
   createdAt: Date;
   confirmedAt?: Date;
@@ -43,6 +43,9 @@ export interface ReorgEvent {
 }
 
 export interface ChainState {
+  lastObservedAt?: string;
+  lastFinalizedAt?: string;
+  lastProjectionAt?: string;
   lastProcessedBlock: number;
   lastCanonicalHash: string;
   confirmedDepth: number;
@@ -89,6 +92,33 @@ export interface ChainState {
 
 export type IndexerHealthStatus = 'healthy' | 'degraded' | 'unhealthy';
 
+export type ReadinessStatus = 'starting' | 'healthy' | 'degraded';
+
+export interface DependencyProvenance {
+  name: string;
+  ok: boolean;
+  required: boolean;
+  observedAt: string;
+  lastSuccessAt: string | null;
+  reason?: string;
+  chainId: number | null;
+  releaseId: string | null;
+  deploymentBlock: number | null;
+  artifactChecksum: string | null;
+}
+
+export interface ReadinessSnapshot {
+  status: ReadinessStatus;
+  observedAt: string;
+  lastSuccessAt: string | null;
+  chainHead: number | null;
+  finalizedBlock: number | null;
+  projectionLag: number;
+  releaseId: string | null;
+  reasons: string[];
+  provenance: DependencyProvenance[];
+}
+
 /**
  * Sanitized snapshot of indexer health.
  * Exposes only operational numeric values and a generic runbook link —
@@ -120,7 +150,6 @@ export interface IndexerHealthSnapshot {
   runbookUrl: string;
 }
 
-
 export interface StateMemoryStats {
   currentBlockCount: number;
   currentEventCount: number;
@@ -133,13 +162,11 @@ export interface StateMemoryStats {
   orphanedEventCount: number;
 }
 
-
 /**
  * Verification and Voting Types
  */
 
 export type Verdict = 'TRUE' | 'FALSE' | 'UNSURE';
-
 
 export interface VerificationVote {
   claimId: string;
@@ -207,7 +234,8 @@ export const STREAM_ENVELOPE_VERSION = 1 as const;
 export type StreamEnvelopeVersion = typeof STREAM_ENVELOPE_VERSION;
 
 /** Freshness class of the data carried by an envelope. */
-export type StreamFreshness = 'pending' | 'confirmed' | 'finalized' | 'orphaned';
+export type StreamFreshness =
+  'pending' | 'confirmed' | 'finalized' | 'orphaned';
 
 /**
  * Chain and release binding for all chain-derived stream data.
@@ -358,11 +386,7 @@ export type DataAvailability = 'available' | 'unavailable';
  * consumers to treat the projection as authoritative.
  */
 export type ProjectionStatus =
-  | 'ok'
-  | 'unavailable'
-  | 'ineligible'
-  | 'stale'
-  | 'wrong-release';
+  'ok' | 'unavailable' | 'ineligible' | 'stale' | 'wrong-release';
 
 /**
  * Reason codes for non-ok projection states. Stable for client consumption.
@@ -489,12 +513,7 @@ export interface VerifierReadiness {
  * Phase of a claim verification cycle, derived from canonical contract state.
  */
 export type VerificationPhase =
-  | 'unassigned'
-  | 'assigned'
-  | 'commitment'
-  | 'reveal'
-  | 'closed'
-  | 'settled';
+  'unassigned' | 'assigned' | 'commitment' | 'reveal' | 'closed' | 'settled';
 
 /**
  * Deadline projection for a phase. All values originate from canonical

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { DeliveryHistory } from '../entities/delivery-history.entity';
 import {
   DeliveryChannel,
@@ -307,12 +307,30 @@ export class DeliveryTracker {
     skip: number = 0,
     take: number = DEFAULT_DELIVERY_HISTORY_PAGE_SIZE,
   ): Promise<{ items: DeliveryHistory[]; total: number }> {
-    const [items, total] = await this.deliveryHistoryRepository.findAndCount({
-      where: { recipientId: userId },
-      skip,
-      take,
-      order: { createdAt: 'DESC' },
-    });
+    const offset = Number.isFinite(skip) ? Math.max(0, Math.floor(skip)) : 0;
+    const limit = Number.isFinite(take)
+      ? Math.min(MAX_DELIVERY_HISTORY_PAGE_SIZE, Math.max(1, Math.floor(take)))
+      : DEFAULT_DELIVERY_HISTORY_PAGE_SIZE;
+    const [items, total] = await this.deliveryHistoryRepository
+      .createQueryBuilder('history')
+      .innerJoin('history.notification', 'notification')
+      .where('notification.userId = :userId', { userId })
+      .select([
+        'history.id',
+        'history.notificationId',
+        'history.channel',
+        'history.status',
+        'history.retryAttempts',
+        'history.lastRetryAt',
+        'history.deliveredAt',
+        'history.failureReason',
+        'history.createdAt',
+      ])
+      .orderBy('history.createdAt', 'DESC')
+      .addOrderBy('history.id', 'DESC')
+      .skip(offset)
+      .take(limit)
+      .getManyAndCount();
 
     return { items, total };
   }
@@ -402,7 +420,7 @@ export class DeliveryTracker {
 
   /**
    * Get provider-confirmed deliveries for audit purposes
-   * 
+   *
    * Returns all deliveries that have been confirmed by the provider with a
    * message ID. These deliveries have the strongest evidence of completion.
    */
@@ -414,7 +432,10 @@ export class DeliveryTracker {
     const query = this.deliveryHistoryRepository
       .createQueryBuilder('dh')
       .where('dh.status = :status', { status: 'delivered' })
-      .andWhere('dh.deliveredAt BETWEEN :start AND :end', { start: startDate, end: endDate })
+      .andWhere('dh.deliveredAt BETWEEN :start AND :end', {
+        start: startDate,
+        end: endDate,
+      })
       .andWhere("dh.metadata->>'providerConfirmed' = 'true'")
       .orderBy('dh.deliveredAt', 'DESC');
 
@@ -450,7 +471,7 @@ export class DeliveryTracker {
     cutoffDate.setDate(cutoffDate.getDate() - retentionDays);
 
     const result = await this.deliveryHistoryRepository.delete({
-      createdAt: () => `created_at < '${cutoffDate.toISOString()}'`,
+      createdAt: LessThan(cutoffDate),
     });
 
     this.logger.log(`Deleted ${result.affected} old delivery history records`);

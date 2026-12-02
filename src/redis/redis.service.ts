@@ -114,6 +114,42 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Atomic commands used by authentication must fail closed on outages. */
+  async eval(
+    script: string,
+    numberOfKeys: number,
+    ...args: (string | number)[]
+  ): Promise<unknown> {
+    if (!this.client || !this.isConnected) {
+      throw new Error('Redis unavailable for atomic operation');
+    }
+    return this.client.eval(script, numberOfKeys, ...args);
+  }
+
+  async scan(
+    cursor: string,
+    options: { match: string; count: number },
+  ): Promise<{ cursor: string; keys: string[] }> {
+    if (!this.client || !this.isConnected) {
+      throw new Error('Redis unavailable for scan');
+    }
+    if (
+      !/^\d+$/.test(cursor) ||
+      !Number.isSafeInteger(options.count) ||
+      options.count < 1
+    ) {
+      throw new Error('Invalid Redis scan options');
+    }
+    const [nextCursor, keys] = await this.client.scan(
+      cursor,
+      'MATCH',
+      options.match,
+      'COUNT',
+      options.count,
+    );
+    return { cursor: nextCursor, keys };
+  }
+
   /**
    * Get a value from Redis
    */

@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHash } from 'node:crypto';
 import {
   BlockRecord,
   PendingEvent,
@@ -96,7 +97,7 @@ export class CursorAuthorizationError extends Error {
  * Maximum age of a successful observation before readiness is withdrawn.
  * A stale last-success cannot report healthy.
  */
-const DEFAULT_STANE_THRESHOLD_MS = 60_000;
+const DEFAULT_STALE_THRESHOLD_MS = 60_000;
 
 export const READINESS_STATUS_PREFIX = 'readiness';
 
@@ -133,7 +134,6 @@ export class BlockchainStateService {
    */
   private readonly inMemoryCursorAuthorityAllowed: boolean;
 
-
   private readonly maxBlocksInMemory: number;
   private readonly maxEventsInMemory: number;
   private readonly maxReorgHistoryEntries: number;
@@ -156,8 +156,7 @@ export class BlockchainStateService {
   private lastSuccessObservationId: string | null = null;
   private startedAt: Date = new Date();
   private startupComplete = false;
-  private readonessProvenance: Map<string, DependencyProvenance> =
-    new Map();
+  private readinessProvenance: Map<string, DependencyProvenance> = new Map();
   private readinessReasons: string[] = [];
 
   constructor(@Optional() private configService?: ConfigService) {
@@ -228,8 +227,8 @@ export class BlockchainStateService {
     this.staleThresholdMs =
       this.configService?.get<number>(
         'blockchain.readinessStaleThresholdMs',
-        DEFAULT_STANE_THRESHOLD_MS,
-      ) ?? DEFAULT_STANE_THRESHOLD_MS;
+        DEFAULT_STALE_THRESHOLD_MS,
+      ) ?? DEFAULT_STALE_THRESHOLD_MS;
     if (!Number.isFinite(this.staleThresholdMs) || this.staleThresholdMs <= 0) {
       throw new Error(
         'blockchain.readinessStaleThresholdMs must be a positive number',
@@ -327,6 +326,7 @@ export class BlockchainStateService {
    *  - range skips (competing writers must not jump ahead of the cursor).
    */
   async advanceCursor(request: CursorAdvanceRequest): Promise<CursorState> {
+    this.assertInMemoryCursorAllowed();
     this.validateScope(request.scope);
     if (!Number.isSafeInteger(request.height) || request.height < 0) {
       throw new CursorConflictError(
@@ -436,9 +436,8 @@ export class BlockchainStateService {
    * Explicit, audited rollback. Requires a matching authorization token and
    * fails closed when the authorization secret is unset or the token is wrong.
    */
-  async rollbackCursor(
-    request: CursorRollbackRequest,
-  ): Promise<CursorState> {
+  async rollbackCursor(request: CursorRollbackRequest): Promise<CursorState> {
+    this.assertInMemoryCursorAllowed();
     this.validateScope(request.scope);
     if (!this.rollbackAuthorizationSecret) {
       throw new CursorAuthorizationError(
@@ -449,7 +448,9 @@ export class BlockchainStateService {
       typeof request.authorization !== 'string' ||
       request.authorization !== this.rollbackAuthorizationSecret
     ) {
-      throw new CursorAuthorizationError('Invalid cursor rollback authorization');
+      throw new CursorAuthorizationError(
+        'Invalid cursor rollback authorization',
+      );
     }
     if (
       typeof request.operator !== 'string' ||
@@ -457,7 +458,10 @@ export class BlockchainStateService {
     ) {
       throw new CursorAuthorizationError('Rollback operator is required');
     }
-    if (typeof request.reason !== 'string' || request.reason.trim().length === 0) {
+    if (
+      typeof request.reason !== 'string' ||
+      request.reason.trim().length === 0
+    ) {
       throw new CursorAuthorizationError('Rollback reason is required');
     }
     if (
@@ -549,17 +553,252 @@ export class BlockchainStateService {
   }
 
   private digestAuthorization(token: string): string {
-    // Non-reversible derivation for audit purposes only.
-    let hash = 0;
-    for (let i = 0; i < token.length; i++) {
-      hash = (hash * 31 + token.charCodeAt(i)) | 0;
+    return `sha256:${createHash('sha256').update(token).digest('hex')}`;
+  }
+
+  private assertInMemoryCursorAllowed(): void {
+    if (!this.inMemoryCursorAuthorityAllowed) {
+      throw new CursorAuthorizationError(
+        'In-memory cursor authority is disabled; use the durable BlockCursorService',
+      );
     }
-    return `sha256:${(hash >>> 0).toString(16).padStart(8, '0')}`;
   }
 
   // --------------------------------------------------------------------------
   // Block / event state accessors (existing behaviour, kept for compatibility)
   // --------------------------------------------------------------------------
+
+  // Compatibility cache only; canonical cursor authority remains in BlockCursorService.
+  async saveBlock(block: BlockInfo): Promise<BlockRecord> {
+    const blockRecord: BlockRecord = {
+      id: `${block.number}:${block.hash}`,
+      blockNumber: block.number,
+      blockHash: block.hash,
+      parentHash: block.parentHash,
+      timestamp: block.timestamp,
+      isCanonical: true,
+      createdAt: new Date(),
+    };
+
+    this.blocks.set(blockRecord.id, blockRecord);
+    this.evictOldBlocks();
+    return blockRecord;
+  }
+
+  async getBlock(
+    blockNumber: number,
+    blockHash: string,
+  ): Promise<BlockRecord | null> {
+    const record = this.blocks.get(`${blockNumber}:${blockHash}`);
+    return record || null;
+  }
+
+  async getBlocksAtHeight(blockNumber: number): Promise<BlockRecord[]> {
+    const result: BlockRecord[] = [];
+    this.blocks.forEach((block) => {
+      if (block.blockNumber === blockNumber) {
+        result.push(block);
+      }
+    });
+    return result;
+  }
+
+  async getCanonicalBlock(blockNumber: number): Promise<BlockRecord | null> {
+    const blocks = await this.getBlocksAtHeight(blockNumber);
+    return blocks.find((b) => b.isCanonical) || null;
+  }
+
+  async getCanonicalBlockByHash(
+    blockHash: string,
+  ): Promise<BlockRecord | null> {
+    for (const [, block] of this.blocks) {
+      if (block.blockHash === blockHash && block.isCanonical) {
+        return block;
+      }
+    }
+    return null;
+  }
+
+  async savePendingEvent(event: PendingEvent): Promise<void> {
+    this.events.set(event.id, event);
+    if (event.status === 'pending') {
+      this.chainState.pendingEventCount++;
+    }
+    this.evictOldEvents();
+  }
+
+  async getEvent(eventId: string): Promise<PendingEvent | null> {
+    return this.events.get(eventId) || null;
+  }
+
+  async getEventsByBlock(blockNumber: number): Promise<PendingEvent[]> {
+    const blockEvents: PendingEvent[] = [];
+    this.events.forEach((event) => {
+      if (event.blockNumber === blockNumber) {
+        blockEvents.push(event);
+      }
+    });
+    return blockEvents;
+  }
+
+  async getPendingEvents(): Promise<PendingEvent[]> {
+    const pending: PendingEvent[] = [];
+    this.events.forEach((event) => {
+      if (event.status === 'pending') {
+        pending.push(event);
+      }
+    });
+    return pending;
+  }
+
+  async getOrphanedEvents(): Promise<PendingEvent[]> {
+    const orphaned: PendingEvent[] = [];
+    this.events.forEach((event) => {
+      if (event.status === 'orphaned') {
+        orphaned.push(event);
+      }
+    });
+    return orphaned;
+  }
+
+  async updateEventStatus(
+    eventId: string,
+    status: 'pending' | 'confirmed' | 'orphaned',
+    confirmations?: number,
+  ): Promise<void> {
+    const event = this.events.get(eventId);
+    if (!event) {
+      throw new Error(`Event not found: ${eventId}`);
+    }
+
+    const oldStatus = event.status;
+    event.status = status;
+    event.confirmations = confirmations ?? event.confirmations;
+
+    if (status === 'confirmed') {
+      event.confirmedAt = new Date();
+      if (oldStatus === 'pending') {
+        this.chainState.pendingEventCount--;
+      }
+    } else if (status === 'orphaned') {
+      if (oldStatus === 'pending') {
+        this.chainState.pendingEventCount--;
+      }
+      this.chainState.orphanedEventCount++;
+    }
+  }
+
+  async markBlocksNonCanonical(blockNumbers: number[]): Promise<void> {
+    this.blocks.forEach((block) => {
+      if (blockNumbers.includes(block.blockNumber)) {
+        block.isCanonical = false;
+      }
+    });
+  }
+
+  async recordReorg(reorg: ReorgEvent): Promise<void> {
+    this.reorgHistory.push(reorg);
+    this.chainState.lastReorgTime = reorg.detectedAt;
+    this.trimReorgHistory();
+  }
+
+  async getReorgHistory(): Promise<ReorgEvent[]> {
+    return this.reorgHistory;
+  }
+
+  async updateChainState(partial: Partial<ChainState>): Promise<void> {
+    this.chainState = { ...this.chainState, ...partial };
+  }
+
+  async setSafeBlock(blockNumber: number): Promise<void> {
+    this.chainState.safeBlock = blockNumber;
+  }
+
+  getFinalityLag(): number {
+    return this.getProjectionLag();
+  }
+
+  async getIndexerHealth(): Promise<IndexerHealthSnapshot> {
+    const projectionLag = this.getProjectionLag();
+    const indexerLagBlocks = this.getIndexerLag();
+    const finalityLagBlocks = this.getFinalityLag();
+    const rpcFailuresInWindow = this.getRpcFailuresInWindow();
+
+    let status: IndexerHealthStatus = 'healthy';
+    if (
+      indexerLagBlocks > this.indexerLagThresholdBlocks ||
+      finalityLagBlocks > this.finalityLagThresholdBlocks ||
+      rpcFailuresInWindow >= this.rpcFailureLimit ||
+      (this.chainState.deadLetterCount ?? 0) > this.maxDeadLetters
+    ) {
+      status = 'degraded';
+    }
+    if (
+      this.chainState.observedHeadBlock == null ||
+      this.chainState.finalizedBlock == null ||
+      this.chainState.projectionHeadBlock == null ||
+      this.chainState.rpcFailureCount == null ||
+      this.chainState.finalizedBlock > this.chainState.observedHeadBlock
+    ) {
+      status = 'unhealthy';
+    }
+
+    return {
+      status,
+      timestamp: new Date().toISOString(),
+      observedHeadBlock: this.chainState.observedHeadBlock ?? 0,
+      safeBlock: this.chainState.safeBlock ?? 0,
+      finalizedBlock: this.chainState.finalizedBlock ?? 0,
+      projectionHeadBlock: this.chainState.projectionHeadBlock ?? 0,
+      indexerLagBlocks,
+      finalityLagBlocks,
+      projectionLag,
+      rpcFailureCount: this.chainState.rpcFailureCount ?? 0,
+      replayCount: this.chainState.replayCount ?? 0,
+      deadLetterCount: this.chainState.deadLetterCount ?? 0,
+      alertThresholds: {
+        indexerLagBlocks: this.indexerLagThresholdBlocks,
+        finalityLagBlocks: this.finalityLagThresholdBlocks,
+        projectionLagBlocks: this.finalityLagThresholdBlocks,
+        rpcFailureRateWindow: this.rpcFailureWindow,
+        maxDeadLetters: this.maxDeadLetters,
+      },
+      runbookUrl: this.runbookUrl,
+    };
+  }
+
+  async deleteEvents(eventIds: string[]): Promise<void> {
+    for (const id of eventIds) {
+      const event = this.events.get(id);
+      if (event) {
+        if (event.status === 'pending') {
+          this.chainState.pendingEventCount--;
+        } else if (event.status === 'orphaned') {
+          this.chainState.orphanedEventCount--;
+        }
+        this.events.delete(id);
+      }
+    }
+  }
+
+  async clearAllState(): Promise<void> {
+    this.blocks.clear();
+    this.events.clear();
+    this.reorgHistory = [];
+    this.rpcFailureTimestamps.length = 0;
+    this.chainState = {
+      lastProcessedBlock: 0,
+      lastCanonicalHash: '',
+      confirmedDepth: 0,
+      pendingEventCount: 0,
+      orphanedEventCount: 0,
+      rpcFailureCount: 0,
+      replayCount: 0,
+      deadLetterCount: 0,
+      lastRpcErrorAt: null,
+      projectionLag: 0,
+    };
+  }
 
   getChainState(): ChainState {
     return { ...this.chainState };
@@ -608,6 +847,12 @@ export class BlockchainStateService {
    */
   async recordRpcFailure(error?: Error | string): Promise<void> {
     const now = Date.now();
+    this.chainState.rpcFailureCount =
+      (this.chainState.rpcFailureCount ?? 0) + 1;
+    this.chainState.lastRpcErrorAt = new Date(now).toISOString();
+    this.rpcFailureTimestamps.push(now);
+
+    // Keep only failures within the sliding window.
     while (
       this.rpcFailureTimestamps.length > 0 &&
       this.rpcFailureTimestamps[0] < now - this.rpcFailureWindow
@@ -661,8 +906,8 @@ export class BlockchainStateService {
 
   getIndexerLag(): number {
     const lag =
-      (this.chainState.observedHeadBlock ?? 0) -
-      (this.chainState.lastProcessedBlock ?? 0);
+      (this.chainState.finalizedBlock ?? 0) -
+      (this.chainState.projectionHeadBlock ?? 0);
     return lag > 0 ? lag : 0;
   }
 
@@ -693,7 +938,7 @@ export class BlockchainStateService {
     name: string,
     provenance: DependencyProvenance,
   ): Promise<void> {
-    this.readonessProvenance.set(name, { ...provenance });
+    this.readinessProvenance.set(name, { ...provenance });
   }
 
   /**
@@ -704,8 +949,8 @@ export class BlockchainStateService {
     reason: string,
     required = true,
   ): Promise<void> {
-    const existing = this.readonessProvenance.get(name);
-    this.readonessProvenance.set(name, {
+    const existing = this.readinessProvenance.get(name);
+    this.readinessProvenance.set(name, {
       name,
       ok: false,
       required,
@@ -758,7 +1003,7 @@ export class BlockchainStateService {
     }
 
     const provenance: DependencyProvenance[] = [];
-    this.readonessProvenance.forEach((p) => {
+    this.readinessProvenance.forEach((p) => {
       provenance.push({ ...p });
       if (p.required && !p.ok) {
         reasons.push(`dependency_failed:${p.name}`);
@@ -779,9 +1024,7 @@ export class BlockchainStateService {
     return {
       status,
       observedAt: new Date(now).toISOString(),
-      lastSuccessAt: lastSuccessAt
-        ? lastSuccessAt.toISOString()
-        : null,
+      lastSuccessAt: lastSuccessAt ? lastSuccessAt.toISOString() : null,
       chainHead: this.chainState.observedHeadBlock ?? null,
       finalizedBlock: this.chainState.finalizedBlock ?? null,
       projectionLag,
@@ -804,7 +1047,11 @@ export class BlockchainStateService {
     };
   }
 
-  getHealthSnapshot(): IndexerHealthSnapshot {
+  getHealthSnapshot(): {
+    status: IndexerHealthStatus;
+    readiness: ReadinessSnapshot;
+    runbookUrl: string;
+  } {
     const readiness = this.getReadinessSnapshot();
     const status: IndexerHealthStatus =
       readiness.status === 'healthy' ? 'healthy' : 'degraded';
@@ -816,33 +1063,73 @@ export class BlockchainStateService {
   }
 
   getMemoryStats(): StateMemoryStats {
+    let confirmed = 0;
+    let pending = 0;
+    let orphaned = 0;
+    this.events.forEach((event) => {
+      if (event.status === 'confirmed') confirmed++;
+      else if (event.status === 'pending') pending++;
+      else if (event.status === 'orphaned') orphaned++;
+    });
+
     return {
-      blocksInMemory: this.blocks.size,
-      eventsInMemory: this.events.size,
-      reorgHistoryEntries: this.reorgHistory.length,
+      currentBlockCount: this.blocks.size,
+      currentEventCount: this.events.size,
+      currentReorgHistoryCount: this.reorgHistory.length,
       maxBlocksInMemory: this.maxBlocksInMemory,
       maxEventsInMemory: this.maxEventsInMemory,
       maxReorgHistoryEntries: this.maxReorgHistoryEntries,
+      confirmedEventCount: confirmed,
+      pendingEventCount: pending,
+      orphanedEventCount: orphaned,
     };
   }
 
   private evictOldBlocks(): void {
-    while (this.blocks.size > this.maxBlocksInMemory) {
-      const oldestKey = this.blocks.keys().next().value;
-      if (oldestKey === undefined) {
-        break;
-      }
-      this.blocks.delete(oldestKey);
+    if (this.blocks.size <= this.maxBlocksInMemory) return;
+
+    const sorted: { id: string; blockNumber: number }[] = [];
+    this.blocks.forEach((block, id) => {
+      sorted.push({ id, blockNumber: block.blockNumber });
+    });
+
+    sorted.sort((a, b) => a.blockNumber - b.blockNumber);
+
+    const excess = this.blocks.size - this.maxBlocksInMemory;
+    for (let i = 0; i < excess; i++) {
+      this.blocks.delete(sorted[i].id);
     }
+
+    this.logger.debug(`Evicted ${excess} old block(s) from memory`);
   }
 
   private evictOldEvents(): void {
-    while (this.events.size > this.maxEventsInMemory) {
-      const oldestKey = this.events.keys().next().value;
-      if (oldestKey === undefined) {
-        break;
+    if (this.events.size <= this.maxEventsInMemory) return;
+
+    const confirmed: { id: string; confirmedAt?: Date }[] = [];
+    this.events.forEach((event, id) => {
+      if (event.status === 'confirmed') {
+        confirmed.push({ id, confirmedAt: event.confirmedAt });
       }
-      this.events.delete(oldestKey);
+    });
+
+    confirmed.sort((a, b) => {
+      if (!a.confirmedAt && !b.confirmedAt) return 0;
+      if (!a.confirmedAt) return -1;
+      if (!b.confirmedAt) return 1;
+      return a.confirmedAt.getTime() - b.confirmedAt.getTime();
+    });
+
+    const excess = this.events.size - this.maxEventsInMemory;
+    const toRemove = Math.min(excess, confirmed.length);
+    for (let i = 0; i < toRemove; i++) {
+      this.events.delete(confirmed[i].id);
+    }
+
+    if (toRemove > 0) {
+      this.logger.debug(
+        `Evicted ${toRemove} old confirmed event(s) from memory`,
+      );
     }
   }
 

@@ -11,7 +11,7 @@ import { createHash } from 'crypto';
 import { getAddress } from 'ethers';
 import { AbiVersionRegistry } from './entities/abi-version-registry.entity';
 
-export interface RegisterAbiDTO {
+export interface RegisterAbiDto {
   contractAddress: string;
   chainId: number;
   deployedAtBlock: number;
@@ -23,7 +23,7 @@ export interface CanonicalLogIdentity {
   chainId: number;
   release: string;
   blockHash: string;
-  tyHash: string;
+  txHash: string;
   logIndex: number;
   decoderVersion: string;
 }
@@ -178,7 +178,7 @@ export class AbiVersionRegistryService {
     const chainId = this.assertPositiveInteger(identity.chainId, 'chainId');
     const release = this.assertNonEmptyString(identity.release, 'release');
     const blockHash = this.assertHexHash(identity.blockHash, 'blockHash');
-    const tyHash = this.assertHexHash(identity.txHash, 'txHash');
+    const txHash = this.assertHexHash(identity.txHash, 'txHash');
     const logIndex = this.assertValidBlock(identity.logIndex, 'logIndex');
     const decoderVersion = this.assertNonEmptyString(
       identity.decoderVersion,
@@ -188,7 +188,7 @@ export class AbiVersionRegistryService {
     // Length-prefixed fields prevent delimiter ambiguity between components.
     const parts = [
       `chain:${chainId}`,
-      `release:${"release"}`,
+      `release:${release}`,
       `block:${blockHash}`,
       `tx:${txHash}`,
       `log:${logIndex}`,
@@ -284,8 +284,10 @@ export class AbiVersionRegistryService {
   }
 
   private assertHexHash(value: string, field: string): string {
-    if (typeof value !== 'string' || !/^0x0-9a-fA-F]{64}$/.test(value)) {
-      throw new BadRequestException(`${field} must be a 0x-prefixed 32-byte hex string`);
+    if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(value)) {
+      throw new BadRequestException(
+        `${field} must be a 0x-prefixed 32-byte hex string`,
+      );
     }
     return value.toLowerCase();
   }

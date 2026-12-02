@@ -173,7 +173,7 @@ export class AdminAuditService {
       const existing = await tx
         .getRepository(AdminAuditLog)
         .createQueryBuilder('audit')
-        .where("audit.resultReference = :key", { key: idempotencyKey })
+        .where('audit.resultReference = :key', { key: idempotencyKey })
         .getOne();
       if (existing) {
         throw new Error('Duplicate replay rejected');
@@ -367,12 +367,18 @@ export class AdminAuditService {
     if (!reason || reason.length > MAX_REASON_LEN) {
       throw new Error('Replay reason out of bounds');
     }
-    if (typeof request.messageId !== 'string' || !UUID.test(request.messageId)) {
+    if (
+      typeof request.messageId !== 'string' ||
+      !UUID.test(request.messageId)
+    ) {
       throw new Error('Replay requires a valid message id');
     }
     if (
       typeof request.originalPayloadHash !== 'string' ||
-      !(HEX_64.test(request.originalPayloadHash) || HEX_32.test(request.originalPayloadHash))
+      !(
+        HEX_64.test(request.originalPayloadHash) ||
+        HEX_32.test(request.originalPayloadHash)
+      )
     ) {
       throw new Error('Replay requires the original payload hash');
     }
@@ -390,13 +396,14 @@ export class AdminAuditService {
     return reason;
   }
 
-  private assertChainContext(context: AdminAuditLogInput['chainContext']): void {
+  private assertChainContext(
+    context: AdminAuditLogInput['chainContext'],
+  ): void {
     if (!context || typeof context !== 'object') {
       throw new Error('Replay requires a chain context');
     }
-    const { chainId, releaseId, deploymentBlock, artifactChecksum } =
-      context as Record<string, unknown>;
-    if (typeof chainId !== 'string' || !chainId.trim()) {
+    const { chainId, releaseId, deploymentBlock, artifactChecksum } = context;
+    if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new Error('Replay requires a chain id');
     }
     if (typeof releaseId !== 'string' || !releaseId.trim()) {
@@ -421,14 +428,16 @@ export class AdminAuditService {
     if (activeReleaseId && releaseId !== activeReleaseId) {
       throw new Error('Replay rejected: stale release');
     }
-    if (activeChainId && chainId !== activeChainId) {
+    if (activeChainId && chainId !== Number(activeChainId)) {
       throw new Error('Replay rejected: chain id mismatch');
     }
   }
 
   private replayIdempotencyKey(request: DeadLetterReplayRequest): string {
     return createHash('sha256')
-      .update(`${request.messageId}:${request.originalPayloadHash.toLowerCase()}`)
+      .update(
+        `${request.messageId}:${request.originalPayloadHash.toLowerCase()}`,
+      )
       .digest('hex');
   }
 
@@ -495,7 +504,9 @@ export class AdminAuditService {
     input: AdminAuditLogInput,
     manager: EntityManager,
   ): Promise<string> {
-    const head = await manager.findOneOrFail(AdminAuditHead, { id: 1 });
+    const head = await manager.findOneOrFail(AdminAuditHead, {
+      where: { id: 1 },
+    });
     const sequence = BigInt(head.lastSequence) + 1n;
     const row = manager.create(AdminAuditLog, {
       ...input,

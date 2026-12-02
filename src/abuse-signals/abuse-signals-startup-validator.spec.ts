@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AbuseSignalsStartupValidator } from './abuse-signals-startup-validator';
-import { ABUSE_POLICY, ABUSE_SIGNAL_STORE } from './abuse-signals.config';
+import { ABUSE_POLICY } from './abuse-signals.config';
+import { ABUSE_SIGNAL_STORE } from './abuse-signal.store';
 import { InMemoryAbuseSignalStore } from './abuse-signal.store';
 import { PostgresAbuseSignalStore } from './postgres-abuse-signal.store';
 
@@ -261,7 +262,7 @@ describe('AbuseSignalsStartupValidator (PREWAVE-BE-111, #812)', () => {
       } catch (error: any) {
         // Error message should not contain the salt
         expect(error.message).not.toContain('secret-salt-should-not-be-logged');
-        
+
         // Error message should be about the store binding
         expect(error.message).toContain('IN_MEMORY_STORE');
       }
@@ -310,11 +311,11 @@ describe('AbuseSignalsStartupValidator (PREWAVE-BE-111, #812)', () => {
       expect(errorMessage).toContain('ABUSE_SIGNALS_SHARED_STORE');
       expect(errorMessage).toContain('postgres');
       expect(errorMessage).toContain('DATABASE_URL');
-      
+
       // Should explain the problem
       expect(errorMessage).toContain('process-local');
       expect(errorMessage).toContain('restart');
-      
+
       // Should suggest the fix
       expect(errorMessage).toContain('observe-only');
       expect(errorMessage).toContain('ABUSE_SIGNALS_ENFORCEMENT_ENABLED=false');
@@ -324,13 +325,13 @@ describe('AbuseSignalsStartupValidator (PREWAVE-BE-111, #812)', () => {
   describe('in-memory store privacy', () => {
     it('in-memory store does not log raw identifiers', async () => {
       const store = new InMemoryAbuseSignalStore();
-      
+
       // The store interface methods should never expose raw identifiers
       // This is a structural test - the store should only work with salted digests
-      
+
       const subjectKey = 'salted-digest-abc123'; // Already a digest
       const credentialFingerprint = 'credential-digest-xyz789'; // Already a digest
-      
+
       const observation = {
         kind: 'read' as any,
         surface: 'http' as any,
@@ -358,7 +359,7 @@ describe('AbuseSignalsStartupValidator (PREWAVE-BE-111, #812)', () => {
 
       expect(window.subjectKey).toBe(subjectKey);
       expect(window.distinctCredentials).toContain(credentialFingerprint);
-      
+
       // These are already digests, so they're safe to store
       // The important thing is that raw addresses/wallets never reach this point
     });

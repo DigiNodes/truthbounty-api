@@ -67,7 +67,7 @@ export type StreamFailureReason =
 
 export class StreamResyncRequiredError extends Error {
   constructor(
-    readonly public reason: StreamFailureReason,
+    public readonly reason: StreamFailureReason,
     message: string,
   ) {
     super(message);
@@ -113,7 +113,9 @@ export class EventIndexingService {
    * Process a new block and its events
    */
   async processBlock(block: BlockInfo, events: any[]): Promise<void> {
-    this.logger.log(`Processing block ${block.number} with ${events.length} events`);
+    this.logger.log(
+      `Processing block ${block.number} with ${events.length} events`,
+    );
 
     const chainState = await this.stateService.getChainState();
     const previousBlockNumber = chainState.lastProcessedBlock;
@@ -314,7 +316,10 @@ export class EventIndexingService {
     const binding = await this.getChainReleaseBinding();
     const cursor = this.encodeCursor(event.blockNumber, event.logIndex);
     const chainState = await this.stateService.getChainState();
-    const freshnessDepth = Math.max(0, chainState.lastProcessedBlock - event.blockNumber);
+    const freshnessDepth = Math.max(
+      0,
+      chainState.lastProcessedBlock - event.blockNumber,
+    );
 
     return {
       schemaVersion: STREAM_SCHEMA_VERSION,
@@ -435,10 +440,7 @@ export class EventIndexingService {
    * Bounded HTTP backfill from a cursor. Returns at most MAX_BACKFILL_LIMIT
    * envelopes and signals whether a canonical resync is required.
    */
-  async backfill(
-    cursor: string,
-    limit?: number,
-  ): Promise<BackfillResult> {
+  async backfill(cursor: string, limit?: number): Promise<BackfillResult> {
     const binding = await this.getChainReleaseBinding();
     const clampedLimit = Math.min(
       Math.max(1, limit ?? DEFAULT_BACKFILL_LIMIT),
@@ -459,14 +461,21 @@ export class EventIndexingService {
     let currentLogIndex = start.logIndex;
     let hasMore = false;
 
-    while (envelopes.length < clampedLimit && currentBlock <= chainState.lastProcessedBlock) {
-      const blockEvents = await this.stateService.getEventsByBlock(currentBlock);
+    while (
+      envelopes.length < clampedLimit &&
+      currentBlock <= chainState.lastProcessedBlock
+    ) {
+      const blockEvents =
+        await this.stateService.getEventsByBlock(currentBlock);
       const ordered = blockEvents
         .filter((e) => e.status === 'confirmed')
         .sort((a, b) => a.logIndex - b.logIndex);
 
       for (const event of ordered) {
-        if (currentBlock === start.blockNumber && event.logIndex <= currentLogIndex) {
+        if (
+          currentBlock === start.blockNumber &&
+          event.logIndex <= currentLogIndex
+        ) {
           continue;
         }
         if (envelopes.length >= clampedLimit) {
@@ -488,7 +497,10 @@ export class EventIndexingService {
       hasMore = true;
     }
 
-    const nextCursor = this.encodeCursor(currentBlock, Math.max(0, currentLogIndex));
+    const nextCursor = this.encodeCursor(
+      currentBlock,
+      Math.max(0, currentLogIndex),
+    );
     const resume = await this.issueResumeToken(nextCursor);
 
     return {
@@ -588,7 +600,9 @@ export class EventIndexingService {
   /**
    * Decode an opaque cursor string.
    */
-  private decodeCursor(cursor: string): { blockNumber: number; logIndex: number } | null {
+  private decodeCursor(
+    cursor: string,
+  ): { blockNumber: number; logIndex: number } | null {
     try {
       const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
       const [blockStr, logStr] = decoded.split(':');

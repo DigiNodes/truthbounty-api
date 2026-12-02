@@ -80,7 +80,8 @@ export const ModelName = {
   DeadLetterReplay: 'DeadLetterReplay',
   DeadLetterReplayAudit: 'DeadLetterReplayAudit',
   WebhookProviderConfig: 'WebhookProviderConfig',
-  WebhookDelivery: 'WebhookDelivery'
+  WebhookDelivery: 'WebhookDelivery',
+  DisputeWorkflow: 'DisputeWorkflow'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -595,6 +596,24 @@ export const WebhookDeliveryScalarFieldEnum = {
 export type WebhookDeliveryScalarFieldEnum = (typeof WebhookDeliveryScalarFieldEnum)[keyof typeof WebhookDeliveryScalarFieldEnum]
 
 
+export const DisputeWorkflowScalarFieldEnum = {
+  id: 'id',
+  chainId: 'chainId',
+  releaseId: 'releaseId',
+  contractAddress: 'contractAddress',
+  claimId: 'claimId',
+  initiatorAddress: 'initiatorAddress',
+  reviewStatus: 'reviewStatus',
+  reviewedBy: 'reviewedBy',
+  reviewReason: 'reviewReason',
+  metadata: 'metadata',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DisputeWorkflowScalarFieldEnum = (typeof DisputeWorkflowScalarFieldEnum)[keyof typeof DisputeWorkflowScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -609,6 +628,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

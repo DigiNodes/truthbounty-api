@@ -1,8 +1,6 @@
 import { Global, Module } from '@nestjs/common';
 import { RedactionService } from './redaction.service';
 import { StructuredLoggerService } from './logger.service';
-import { CorrelationContext } from './correlation.context';
-import { RedactionInterceptor } from './redaction.interceptor';
 
 /**
  * Global logging module. Exposes the centralized redaction boundary and
@@ -10,7 +8,7 @@ import { RedactionInterceptor } from './redaction.interceptor';
  */
 @Global()
 @Module({
-  providers: [RedactionService, StructuredLoggerService, CorrelationContext, RedactionInterceptor],
-  exports: [RedactionService, StructuredLoggerService, CorrelationContext, RedactionInterceptor],
+  providers: [RedactionService, StructuredLoggerService],
+  exports: [RedactionService, StructuredLoggerService],
 })
 export class LoggingModule {}

@@ -5,7 +5,7 @@ import { Vote } from '../../governance/entities/proposal.entity';
 
 /**
  * Governance eligibility configuration
- * 
+ *
  * Controls who receives governance notifications based on:
  * - Recent voting activity window
  * - Maximum participants (bounded fan-out)
@@ -22,16 +22,16 @@ export interface GovernanceEligibilityConfig {
 
 /**
  * GovernanceParticipantResolver
- * 
+ *
  * Resolves eligible participants for governance notification events.
  * Uses policy-backed criteria to determine who should be notified.
- * 
+ *
  * Policy:
  * - Active voters: Users who voted in last N days
  * - Proposal-specific voters: Users who voted on a specific proposal
  * - Bounded fan-out: Max 1000 participants per event
  * - No broadcast to all users: Must meet activity criteria
- * 
+ *
  * Security:
  * - Never exposes cross-user voting data
  * - Respects notification preferences
@@ -55,7 +55,7 @@ export class GovernanceParticipantResolver {
   /**
    * Get participants for proposal-created event.
    * Policy: Active voters + users with governance role.
-   * 
+   *
    * @param proposalId - The proposal ID (not used for created event)
    * @param config - Optional eligibility configuration overrides
    * @returns Array of user IDs eligible for notification
@@ -69,7 +69,9 @@ export class GovernanceParticipantResolver {
     try {
       // Get users who voted in last N days
       const activityCutoff = new Date();
-      activityCutoff.setDate(activityCutoff.getDate() - eligibilityConfig.activityWindowDays);
+      activityCutoff.setDate(
+        activityCutoff.getDate() - eligibilityConfig.activityWindowDays,
+      );
 
       const recentVoters = await this.voteRepository
         .createQueryBuilder('vote')
@@ -77,7 +79,7 @@ export class GovernanceParticipantResolver {
         .where('vote.createdAt >= :cutoff', { cutoff: activityCutoff })
         .getRawMany();
 
-      const voterIds = recentVoters.map(v => v.vote_voter);
+      const voterIds = recentVoters.map((v) => v.vote_voter);
 
       // TODO: Add users with governance role if role system exists
       // const governanceUsers = await this.userRepository.find({
@@ -90,7 +92,7 @@ export class GovernanceParticipantResolver {
 
       if (uniqueParticipants.length > eligibilityConfig.maxParticipants) {
         this.logger.warn(
-          `Governance participants (${uniqueParticipants.length}) exceed max (${eligibilityConfig.maxParticipants}), truncating`
+          `Governance participants (${uniqueParticipants.length}) exceed max (${eligibilityConfig.maxParticipants}), truncating`,
         );
         return uniqueParticipants.slice(0, eligibilityConfig.maxParticipants);
       }
@@ -99,7 +101,7 @@ export class GovernanceParticipantResolver {
     } catch (error) {
       this.logger.error(
         `Failed to resolve proposal-created participants: ${error.message}`,
-        error.stack
+        error.stack,
       );
       // Fail-closed: return empty array on error
       return [];
@@ -109,7 +111,7 @@ export class GovernanceParticipantResolver {
   /**
    * Get participants for vote-reminder event.
    * Policy: Active voters who haven't voted on this proposal yet.
-   * 
+   *
    * @param proposalId - The proposal ID
    * @param config - Optional eligibility configuration overrides
    * @returns Array of user IDs eligible for notification
@@ -122,24 +124,26 @@ export class GovernanceParticipantResolver {
 
     try {
       // Get active voters
-      const activeVoters = await this.getActiveVoters(eligibilityConfig.activityWindowDays);
+      const activeVoters = await this.getActiveVoters(
+        eligibilityConfig.activityWindowDays,
+      );
 
       // Get users who already voted on this proposal
       const existingVotes = await this.voteRepository.find({
         where: { proposalId },
-        select: ['voter'],
+        select: { voter: true },
       });
-      const alreadyVoted = new Set(existingVotes.map(v => v.voter));
+      const alreadyVoted = new Set(existingVotes.map((v) => v.voter));
 
       // Filter out users who already voted
       const eligibleParticipants = activeVoters.filter(
-        voterId => !alreadyVoted.has(voterId)
+        (voterId) => !alreadyVoted.has(voterId),
       );
 
       // Apply bounded fan-out
       if (eligibleParticipants.length > eligibilityConfig.maxParticipants) {
         this.logger.warn(
-          `Vote reminder participants (${eligibleParticipants.length}) exceed max (${eligibilityConfig.maxParticipants}), truncating`
+          `Vote reminder participants (${eligibleParticipants.length}) exceed max (${eligibilityConfig.maxParticipants}), truncating`,
         );
         return eligibleParticipants.slice(0, eligibilityConfig.maxParticipants);
       }
@@ -148,7 +152,7 @@ export class GovernanceParticipantResolver {
     } catch (error) {
       this.logger.error(
         `Failed to resolve vote-reminder participants for proposal ${proposalId}: ${error.message}`,
-        error.stack
+        error.stack,
       );
       // Fail-closed: return empty array on error
       return [];
@@ -158,7 +162,7 @@ export class GovernanceParticipantResolver {
   /**
    * Get participants for vote-closed event.
    * Policy: All voters on this proposal + active governance participants.
-   * 
+   *
    * @param proposalId - The proposal ID
    * @param config - Optional eligibility configuration overrides
    * @returns Array of user IDs eligible for notification
@@ -173,23 +177,24 @@ export class GovernanceParticipantResolver {
       // Get users who voted on this proposal
       const proposalVotes = await this.voteRepository.find({
         where: { proposalId },
-        select: ['voter'],
+        select: { voter: true },
       });
-      const proposalVoterIds = proposalVotes.map(v => v.voter);
+      const proposalVoterIds = proposalVotes.map((v) => v.voter);
 
       // Get active governance participants
-      const activeVoters = await this.getActiveVoters(eligibilityConfig.activityWindowDays);
+      const activeVoters = await this.getActiveVoters(
+        eligibilityConfig.activityWindowDays,
+      );
 
       // Combine and deduplicate
-      const allParticipants = Array.from(new Set([
-        ...proposalVoterIds,
-        ...activeVoters,
-      ]));
+      const allParticipants = Array.from(
+        new Set([...proposalVoterIds, ...activeVoters]),
+      );
 
       // Apply bounded fan-out
       if (allParticipants.length > eligibilityConfig.maxParticipants) {
         this.logger.warn(
-          `Vote closed participants (${allParticipants.length}) exceed max (${eligibilityConfig.maxParticipants}), truncating`
+          `Vote closed participants (${allParticipants.length}) exceed max (${eligibilityConfig.maxParticipants}), truncating`,
         );
         return allParticipants.slice(0, eligibilityConfig.maxParticipants);
       }
@@ -198,7 +203,7 @@ export class GovernanceParticipantResolver {
     } catch (error) {
       this.logger.error(
         `Failed to resolve vote-closed participants for proposal ${proposalId}: ${error.message}`,
-        error.stack
+        error.stack,
       );
       // Fail-closed: return empty array on error
       return [];
@@ -208,7 +213,7 @@ export class GovernanceParticipantResolver {
   /**
    * Get participants for proposal-executed event.
    * Policy: Same as vote-closed.
-   * 
+   *
    * @param proposalId - The proposal ID
    * @param config - Optional eligibility configuration overrides
    * @returns Array of user IDs eligible for notification
@@ -222,7 +227,7 @@ export class GovernanceParticipantResolver {
 
   /**
    * Helper: Get users who voted in last N days.
-   * 
+   *
    * @param windowDays - Activity window in days
    * @returns Array of voter user IDs
    */
@@ -237,11 +242,11 @@ export class GovernanceParticipantResolver {
         .where('vote.createdAt >= :cutoff', { cutoff })
         .getRawMany();
 
-      return recentVotes.map(v => v.vote_voter);
+      return recentVotes.map((v) => v.vote_voter);
     } catch (error) {
       this.logger.error(
         `Failed to get active voters: ${error.message}`,
-        error.stack
+        error.stack,
       );
       // Fail-closed: return empty array on error
       return [];

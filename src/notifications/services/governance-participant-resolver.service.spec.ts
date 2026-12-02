@@ -31,7 +31,9 @@ describe('GovernanceParticipantResolver', () => {
       ],
     }).compile();
 
-    service = module.get<GovernanceParticipantResolver>(GovernanceParticipantResolver);
+    service = module.get<GovernanceParticipantResolver>(
+      GovernanceParticipantResolver,
+    );
     voteRepository = module.get<Repository<Vote>>(getRepositoryToken(Vote));
   });
 
@@ -49,7 +51,9 @@ describe('GovernanceParticipantResolver', () => {
 
       expect(result).toEqual(['voter-1', 'voter-2', 'voter-3']);
       expect(voteRepository.createQueryBuilder).toHaveBeenCalled();
-      expect(mockQueryBuilder.select).toHaveBeenCalledWith('DISTINCT vote.voter');
+      expect(mockQueryBuilder.select).toHaveBeenCalledWith(
+        'DISTINCT vote.voter',
+      );
       expect(mockQueryBuilder.where).toHaveBeenCalledWith(
         'vote.createdAt >= :cutoff',
         expect.objectContaining({ cutoff: expect.any(Date) }),
@@ -96,18 +100,22 @@ describe('GovernanceParticipantResolver', () => {
       // Verify that where clause was called with appropriate cutoff
       expect(mockQueryBuilder.where).toHaveBeenCalled();
       const whereCall = mockQueryBuilder.where.mock.calls[0];
-      const cutoffDate = whereCall[1].cutoff;
-      
+      const cutoffDate = whereCall[1]?.cutoff;
+
       // Calculate expected cutoff (60 days ago)
       const expectedCutoff = new Date();
       expectedCutoff.setDate(expectedCutoff.getDate() - 60);
 
       // Verify cutoff is approximately 60 days ago (within 1 second tolerance)
-      expect(Math.abs(cutoffDate.getTime() - expectedCutoff.getTime())).toBeLessThan(1000);
+      expect(
+        Math.abs(cutoffDate.getTime() - expectedCutoff.getTime()),
+      ).toBeLessThan(1000);
     });
 
     it('should handle database errors gracefully', async () => {
-      mockQueryBuilder.getRawMany.mockRejectedValue(new Error('Database error'));
+      mockQueryBuilder.getRawMany.mockRejectedValue(
+        new Error('Database error'),
+      );
 
       const result = await service.getProposalCreatedParticipants('proposal-1');
 
@@ -154,10 +162,7 @@ describe('GovernanceParticipantResolver', () => {
         { vote_voter: 'voter-2' },
       ];
 
-      const mockExistingVotes = [
-        { voter: 'voter-1' },
-        { voter: 'voter-2' },
-      ];
+      const mockExistingVotes = [{ voter: 'voter-1' }, { voter: 'voter-2' }];
 
       mockQueryBuilder.getRawMany.mockResolvedValue(mockActiveVoters);
       (voteRepository.find as jest.Mock).mockResolvedValue(mockExistingVotes);
@@ -181,7 +186,9 @@ describe('GovernanceParticipantResolver', () => {
     });
 
     it('should handle database errors gracefully', async () => {
-      mockQueryBuilder.getRawMany.mockRejectedValue(new Error('Database error'));
+      mockQueryBuilder.getRawMany.mockRejectedValue(
+        new Error('Database error'),
+      );
 
       const result = await service.getVoteReminderParticipants('proposal-1');
 
@@ -192,10 +199,7 @@ describe('GovernanceParticipantResolver', () => {
   describe('getVoteClosedParticipants', () => {
     it('should return proposal voters plus active governance participants', async () => {
       // Mock proposal voters
-      const mockProposalVotes = [
-        { voter: 'voter-1' },
-        { voter: 'voter-2' },
-      ];
+      const mockProposalVotes = [{ voter: 'voter-1' }, { voter: 'voter-2' }];
 
       // Mock active voters
       const mockActiveVoters = [
@@ -210,15 +214,14 @@ describe('GovernanceParticipantResolver', () => {
       const result = await service.getVoteClosedParticipants('proposal-1');
 
       // Should include all unique voters
-      expect(result).toEqual(expect.arrayContaining(['voter-1', 'voter-2', 'voter-3', 'voter-4']));
+      expect(result).toEqual(
+        expect.arrayContaining(['voter-1', 'voter-2', 'voter-3', 'voter-4']),
+      );
       expect(result.length).toBe(4); // Deduplicated
     });
 
     it('should deduplicate between proposal voters and active voters', async () => {
-      const mockProposalVotes = [
-        { voter: 'voter-1' },
-        { voter: 'voter-2' },
-      ];
+      const mockProposalVotes = [{ voter: 'voter-1' }, { voter: 'voter-2' }];
 
       const mockActiveVoters = [
         { vote_voter: 'voter-1' }, // Duplicate
@@ -252,7 +255,9 @@ describe('GovernanceParticipantResolver', () => {
     });
 
     it('should handle database errors gracefully', async () => {
-      (voteRepository.find as jest.Mock).mockRejectedValue(new Error('Database error'));
+      (voteRepository.find as jest.Mock).mockRejectedValue(
+        new Error('Database error'),
+      );
 
       const result = await service.getVoteClosedParticipants('proposal-1');
 
@@ -262,21 +267,19 @@ describe('GovernanceParticipantResolver', () => {
 
   describe('getProposalExecutedParticipants', () => {
     it('should return same participants as vote-closed event', async () => {
-      const mockProposalVotes = [
-        { voter: 'voter-1' },
-        { voter: 'voter-2' },
-      ];
+      const mockProposalVotes = [{ voter: 'voter-1' }, { voter: 'voter-2' }];
 
-      const mockActiveVoters = [
-        { vote_voter: 'voter-3' },
-      ];
+      const mockActiveVoters = [{ vote_voter: 'voter-3' }];
 
       (voteRepository.find as jest.Mock).mockResolvedValue(mockProposalVotes);
       mockQueryBuilder.getRawMany.mockResolvedValue(mockActiveVoters);
 
-      const result = await service.getProposalExecutedParticipants('proposal-1');
+      const result =
+        await service.getProposalExecutedParticipants('proposal-1');
 
-      expect(result).toEqual(expect.arrayContaining(['voter-1', 'voter-2', 'voter-3']));
+      expect(result).toEqual(
+        expect.arrayContaining(['voter-1', 'voter-2', 'voter-3']),
+      );
     });
   });
 
@@ -317,21 +320,22 @@ describe('GovernanceParticipantResolver', () => {
 
       // Verify that query builder was called on Vote repository
       expect(voteRepository.createQueryBuilder).toHaveBeenCalled();
-      expect(mockQueryBuilder.select).toHaveBeenCalledWith('DISTINCT vote.voter');
+      expect(mockQueryBuilder.select).toHaveBeenCalledWith(
+        'DISTINCT vote.voter',
+      );
     });
   });
 
   describe('stable results during participant changes', () => {
     it('should return consistent results when called multiple times', async () => {
-      const mockVoters = [
-        { vote_voter: 'voter-1' },
-        { vote_voter: 'voter-2' },
-      ];
+      const mockVoters = [{ vote_voter: 'voter-1' }, { vote_voter: 'voter-2' }];
 
       mockQueryBuilder.getRawMany.mockResolvedValue(mockVoters);
 
-      const result1 = await service.getProposalCreatedParticipants('proposal-1');
-      const result2 = await service.getProposalCreatedParticipants('proposal-1');
+      const result1 =
+        await service.getProposalCreatedParticipants('proposal-1');
+      const result2 =
+        await service.getProposalCreatedParticipants('proposal-1');
 
       expect(result1).toEqual(result2);
     });
@@ -348,7 +352,7 @@ describe('GovernanceParticipantResolver', () => {
       });
 
       const whereCall = mockQueryBuilder.where.mock.calls[0];
-      const cutoffDate = whereCall[1].cutoff;
+      const cutoffDate = whereCall[1]?.cutoff;
 
       // Verify cutoff is approximately 30 days ago
       const now = new Date();

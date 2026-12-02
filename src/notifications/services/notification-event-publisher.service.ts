@@ -7,7 +7,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { OutboxEvent } from '../../outbox/entities/outbox-event.entity';
-import { PublishEventDto } from '../dto/publish-event.dto';
+import {
+  PublishEventDto,
+  MAX_RECIPIENTS_PER_EVENT,
+  MAX_BATCH_EVENTS,
+  MAX_BATCH_TOTAL_RECIPIENTS,
+} from '../dto/publish-event.dto';
 import {
   EventType,
   EVENT_PRIORITY_MAP,
@@ -55,10 +60,15 @@ export class NotificationEventPublisher {
     }
 
     if (!event.eventType || !VALID_EVENT_TYPES.has(event.eventType)) {
-      throw new BadRequestException(`Invalid event type: ${String(event.eventType)}`);
+      throw new BadRequestException(
+        `Invalid event type: ${String(event.eventType)}`,
+      );
     }
 
-    if (typeof event.aggregateId !== 'string' || event.aggregateId.trim().length === 0) {
+    if (
+      typeof event.aggregateId !== 'string' ||
+      event.aggregateId.trim().length === 0
+    ) {
       throw new BadRequestException('aggregateId must be a non-empty string');
     }
 
@@ -74,7 +84,9 @@ export class NotificationEventPublisher {
 
     for (const recipientId of event.recipientIds) {
       if (typeof recipientId !== 'string' || recipientId.trim().length === 0) {
-        throw new BadRequestException('All recipientIds must be non-empty strings');
+        throw new BadRequestException(
+          'All recipientIds must be non-empty strings',
+        );
       }
     }
 
@@ -237,10 +249,15 @@ export class NotificationEventPublisher {
     lastError?: string;
   } | null> {
     if (!caller || (!caller.isService && !caller.isAdmin && !caller.userId)) {
-      throw new ForbiddenException('Caller identity or privilege required to inspect event status');
+      throw new ForbiddenException(
+        'Caller identity or privilege required to inspect event status',
+      );
     }
 
-    if (typeof outboxEventId !== 'string' || outboxEventId.trim().length === 0) {
+    if (
+      typeof outboxEventId !== 'string' ||
+      outboxEventId.trim().length === 0
+    ) {
       throw new BadRequestException('eventId is required');
     }
 
@@ -268,7 +285,9 @@ export class NotificationEventPublisher {
         this.logger.warn(
           `Cross-user event status lookup denied for user ${caller.userId} on event ${outboxEventId}`,
         );
-        throw new ForbiddenException('You do not have permission to view this event status');
+        throw new ForbiddenException(
+          'You do not have permission to view this event status',
+        );
       }
     }
 
@@ -276,8 +295,8 @@ export class NotificationEventPublisher {
       id: event.id,
       status: event.status,
       retryCount: event.retryCount,
-      processedAt: event.processedAt,
-      lastError: event.lastError,
+      processedAt: event.processedAt ?? undefined,
+      lastError: event.lastError ?? undefined,
     };
   }
 

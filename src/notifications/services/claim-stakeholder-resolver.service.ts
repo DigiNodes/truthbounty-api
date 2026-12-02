@@ -6,7 +6,7 @@ import { Evidence } from '../../claims/entities/evidence.entity';
 
 /**
  * Claim stakeholders resolved from canonical claim data.
- * 
+ *
  * Stakeholder categories:
  * - creator: User who created the claim
  * - verifiers: Users who submitted evidence
@@ -24,10 +24,10 @@ export interface ClaimStakeholders {
 
 /**
  * ClaimStakeholderResolver
- * 
+ *
  * Resolves authorized stakeholders for claim lifecycle notifications.
  * Uses transaction-aware queries to ensure consistency with event publication.
- * 
+ *
  * Security:
  * - Never exposes cross-claim user data
  * - Respects user isolation boundaries
@@ -48,7 +48,7 @@ export class ClaimStakeholderResolver {
   /**
    * Resolve all stakeholders for a claim.
    * Uses the provided EntityManager for transaction consistency.
-   * 
+   *
    * @param claimId - The claim ID to resolve stakeholders for
    * @param manager - EntityManager from active transaction
    * @returns Stakeholder categories
@@ -61,32 +61,34 @@ export class ClaimStakeholderResolver {
       // 1. Get claim with metadata
       const claim = await manager.findOne(Claim, {
         where: { id: claimId },
-        select: ['id', 'metadata'],
+        select: { id: true, metadata: true },
       });
 
       if (!claim) {
-        this.logger.warn(`Claim ${claimId} not found during stakeholder resolution`);
+        this.logger.warn(
+          `Claim ${claimId} not found during stakeholder resolution`,
+        );
         return this.emptyStakeholders();
       }
 
       // 2. Extract creator from metadata
       // Note: Claims may store creator in metadata.creatorId or other field
-      const creator = claim.metadata?.creatorId || 
-                      claim.metadata?.submitterId ||
-                      claim.metadata?.userId ||
-                      null;
+      const creator =
+        claim.metadata?.creatorId ||
+        claim.metadata?.submitterId ||
+        claim.metadata?.userId ||
+        null;
 
       // 3. Get verifiers from evidence submissions
       const evidences = await manager.find(Evidence, {
         where: { claimId },
-        select: ['id', 'metadata'],
+        relations: { versions: true },
+        select: { id: true, versions: { submittedBy: true } },
       });
 
       const verifiers = evidences
-        .map(e => 
-          e.metadata?.submittedBy || 
-          e.metadata?.verifierId || 
-          e.metadata?.userId
+        .flatMap((e) =>
+          (e.versions ?? []).map((version) => version.submittedBy),
         )
         .filter((id): id is string => !!id && typeof id === 'string');
 
@@ -112,7 +114,7 @@ export class ClaimStakeholderResolver {
     } catch (error) {
       this.logger.error(
         `Failed to resolve stakeholders for claim ${claimId}: ${error.message}`,
-        error.stack
+        error.stack,
       );
       // Fail-closed: return empty stakeholders on error
       return this.emptyStakeholders();
@@ -122,7 +124,7 @@ export class ClaimStakeholderResolver {
   /**
    * Get recipient list for claim-created event.
    * Policy: Notify creator only (they initiated the action).
-   * 
+   *
    * @param claimId - The claim ID
    * @param creatorId - The user who created the claim
    * @param manager - EntityManager from active transaction
@@ -141,7 +143,7 @@ export class ClaimStakeholderResolver {
   /**
    * Get recipient list for claim-updated event.
    * Policy: Notify all stakeholders except the actor who made the update.
-   * 
+   *
    * @param claimId - The claim ID
    * @param actorId - The user who made the update (excluded from recipients)
    * @param manager - EntityManager from active transaction
@@ -164,8 +166,9 @@ export class ClaimStakeholderResolver {
     ].filter((id): id is string => !!id && typeof id === 'string');
 
     // Deduplicate and exclude actor
-    const uniqueRecipients = Array.from(new Set(allRecipients))
-      .filter(id => id !== actorId);
+    const uniqueRecipients = Array.from(new Set(allRecipients)).filter(
+      (id) => id !== actorId,
+    );
 
     return uniqueRecipients;
   }
@@ -173,7 +176,7 @@ export class ClaimStakeholderResolver {
   /**
    * Get recipient list for claim-resolved event.
    * Policy: Notify all stakeholders (including creator).
-   * 
+   *
    * @param claimId - The claim ID
    * @param manager - EntityManager from active transaction
    * @returns Array of user IDs to notify
@@ -199,7 +202,7 @@ export class ClaimStakeholderResolver {
   /**
    * Get recipient list for claim-archived event.
    * Policy: Notify all stakeholders.
-   * 
+   *
    * @param claimId - The claim ID
    * @param manager - EntityManager from active transaction
    * @returns Array of user IDs to notify

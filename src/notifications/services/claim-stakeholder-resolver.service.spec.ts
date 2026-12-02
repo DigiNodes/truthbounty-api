@@ -37,7 +37,9 @@ describe('ClaimStakeholderResolver', () => {
 
     service = module.get<ClaimStakeholderResolver>(ClaimStakeholderResolver);
     claimRepository = module.get<Repository<Claim>>(getRepositoryToken(Claim));
-    evidenceRepository = module.get<Repository<Evidence>>(getRepositoryToken(Evidence));
+    evidenceRepository = module.get<Repository<Evidence>>(
+      getRepositoryToken(Evidence),
+    );
   });
 
   describe('resolveStakeholders', () => {
@@ -55,7 +57,7 @@ describe('ClaimStakeholderResolver', () => {
       expect(result.creator).toBe('user-1');
       expect(mockManager.findOne).toHaveBeenCalledWith(Claim, {
         where: { id: 'claim-1' },
-        select: ['id', 'metadata'],
+        select: { id: true, metadata: true },
       });
     });
 
@@ -66,9 +68,9 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
-        { id: 'evidence-2', metadata: { verifierId: 'verifier-2' } },
-        { id: 'evidence-3', metadata: { userId: 'verifier-3' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
+        { id: 'evidence-2', versions: [{ submittedBy: 'verifier-2' }] },
+        { id: 'evidence-3', versions: [{ submittedBy: 'verifier-3' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
@@ -76,17 +78,25 @@ describe('ClaimStakeholderResolver', () => {
 
       const result = await service.resolveStakeholders('claim-1', mockManager);
 
-      expect(result.verifiers).toEqual(['verifier-1', 'verifier-2', 'verifier-3']);
+      expect(result.verifiers).toEqual([
+        'verifier-1',
+        'verifier-2',
+        'verifier-3',
+      ]);
       expect(mockManager.find).toHaveBeenCalledWith(Evidence, {
         where: { claimId: 'claim-1' },
-        select: ['id', 'metadata'],
+        relations: { versions: true },
+        select: { id: true, versions: { submittedBy: true } },
       });
     });
 
     it('should handle missing claim gracefully', async () => {
       mockManager.findOne.mockResolvedValue(null);
 
-      const result = await service.resolveStakeholders('nonexistent', mockManager);
+      const result = await service.resolveStakeholders(
+        'nonexistent',
+        mockManager,
+      );
 
       expect(result).toEqual({
         creator: null,
@@ -119,10 +129,10 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
         { id: 'evidence-2', metadata: {} }, // No verifier ID
-        { id: 'evidence-3', metadata: { submittedBy: null } }, // Null ID
-        { id: 'evidence-4', metadata: { submittedBy: 'verifier-2' } },
+        { id: 'evidence-3', versions: [{ submittedBy: null }] }, // Null ID
+        { id: 'evidence-4', versions: [{ submittedBy: 'verifier-2' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
@@ -169,8 +179,8 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
-        { id: 'evidence-2', metadata: { submittedBy: 'verifier-2' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
+        { id: 'evidence-2', versions: [{ submittedBy: 'verifier-2' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
@@ -183,7 +193,9 @@ describe('ClaimStakeholderResolver', () => {
       );
 
       // Should include verifiers but exclude creator (actor)
-      expect(result).toEqual(expect.arrayContaining(['verifier-1', 'verifier-2']));
+      expect(result).toEqual(
+        expect.arrayContaining(['verifier-1', 'verifier-2']),
+      );
       expect(result).not.toContain('user-1'); // Actor excluded
     });
 
@@ -194,9 +206,9 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
-        { id: 'evidence-2', metadata: { submittedBy: 'verifier-1' } }, // Duplicate
-        { id: 'evidence-3', metadata: { submittedBy: 'verifier-2' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
+        { id: 'evidence-2', versions: [{ submittedBy: 'verifier-1' }] }, // Duplicate
+        { id: 'evidence-3', versions: [{ submittedBy: 'verifier-2' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
@@ -209,8 +221,10 @@ describe('ClaimStakeholderResolver', () => {
       );
 
       // Should deduplicate verifier-1
-      expect(result.filter(id => id === 'verifier-1').length).toBe(1);
-      expect(result).toEqual(expect.arrayContaining(['user-1', 'verifier-1', 'verifier-2']));
+      expect(result.filter((id) => id === 'verifier-1').length).toBe(1);
+      expect(result).toEqual(
+        expect.arrayContaining(['user-1', 'verifier-1', 'verifier-2']),
+      );
     });
 
     it('should return empty array when no stakeholders found', async () => {
@@ -234,16 +248,21 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
-        { id: 'evidence-2', metadata: { submittedBy: 'verifier-2' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
+        { id: 'evidence-2', versions: [{ submittedBy: 'verifier-2' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
       mockManager.find.mockResolvedValue(mockEvidences as any);
 
-      const result = await service.getClaimResolvedRecipients('claim-1', mockManager);
+      const result = await service.getClaimResolvedRecipients(
+        'claim-1',
+        mockManager,
+      );
 
-      expect(result).toEqual(expect.arrayContaining(['user-1', 'verifier-1', 'verifier-2']));
+      expect(result).toEqual(
+        expect.arrayContaining(['user-1', 'verifier-1', 'verifier-2']),
+      );
       expect(result.length).toBe(3);
     });
 
@@ -254,17 +273,20 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'user-1' } }, // Same as creator
-        { id: 'evidence-2', metadata: { submittedBy: 'verifier-1' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'user-1' }] }, // Same as creator
+        { id: 'evidence-2', versions: [{ submittedBy: 'verifier-1' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
       mockManager.find.mockResolvedValue(mockEvidences as any);
 
-      const result = await service.getClaimResolvedRecipients('claim-1', mockManager);
+      const result = await service.getClaimResolvedRecipients(
+        'claim-1',
+        mockManager,
+      );
 
       // Should deduplicate user-1
-      expect(result.filter(id => id === 'user-1').length).toBe(1);
+      expect(result.filter((id) => id === 'user-1').length).toBe(1);
       expect(result).toEqual(expect.arrayContaining(['user-1', 'verifier-1']));
     });
   });
@@ -277,13 +299,16 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim as any);
       mockManager.find.mockResolvedValue(mockEvidences as any);
 
-      const result = await service.getClaimArchivedRecipients('claim-1', mockManager);
+      const result = await service.getClaimArchivedRecipients(
+        'claim-1',
+        mockManager,
+      );
 
       expect(result).toEqual(expect.arrayContaining(['user-1', 'verifier-1']));
     });
@@ -297,7 +322,7 @@ describe('ClaimStakeholderResolver', () => {
       };
 
       const mockEvidences1 = [
-        { id: 'evidence-1', metadata: { submittedBy: 'verifier-1' } },
+        { id: 'evidence-1', versions: [{ submittedBy: 'verifier-1' }] },
       ];
 
       mockManager.findOne.mockResolvedValue(mockClaim1 as any);
@@ -308,7 +333,8 @@ describe('ClaimStakeholderResolver', () => {
       // Verify that query was scoped to claim-1
       expect(mockManager.find).toHaveBeenCalledWith(Evidence, {
         where: { claimId: 'claim-1' },
-        select: ['id', 'metadata'],
+        relations: { versions: true },
+        select: { id: true, versions: { submittedBy: true } },
       });
 
       // Result should only contain stakeholders for claim-1

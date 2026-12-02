@@ -1,11 +1,10 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
+import { ABUSE_POLICY, AbusePolicyConfig } from './abuse-signals.config';
 import {
-  ABUSE_POLICY,
   ABUSE_SIGNAL_STORE,
-  AbusePolicyConfig,
-} from './abuse-signals.config';
-import { InMemoryAbuseSignalStore } from './abuse-signal.store';
+  InMemoryAbuseSignalStore,
+} from './abuse-signal.store';
 
 /**
  * Startup validator for abuse signals configuration (PREWAVE-BE-111, #812).
@@ -66,7 +65,10 @@ export class AbuseSignalsStartupValidator implements OnModuleInit {
 
       this.logger.error(message);
       throw new Error(
-        'ABUSE_SIGNALS_ENFORCEMENT_WITH_IN_MEMORY_STORE_FORBIDDEN',
+        'ABUSE_SIGNALS_ENFORCEMENT_WITH_IN_MEMORY_STORE_FORBIDDEN: ' +
+          'the process-local store loses state on restart and cannot enforce across replicas; ' +
+          'configure ABUSE_SIGNALS_SHARED_STORE=postgres and DATABASE_URL, ' +
+          'or set ABUSE_SIGNALS_ENFORCEMENT_ENABLED=false for observe-only mode',
       );
     }
 
