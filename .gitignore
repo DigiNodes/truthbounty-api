@@ -40,10 +40,6 @@ lerna-debug.log*
 .env.test.local
 .env.production.local
 
-# Hide CI workflow and automation scripts from contributors
-.github/workflows/ci.yml
-create_issues.sh
-issues_to_created.md
 
 # temp directory
 .temp
