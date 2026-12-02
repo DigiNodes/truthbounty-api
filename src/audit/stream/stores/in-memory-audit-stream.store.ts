@@ -1,11 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { AuditStreamStore } from './audit-stream.store';
 import {
-  AuditStreamRecord,
-  AuditStreamCheckpoint,
   AuditStreamAppendResult,
   AuditStreamVerifyResult,
 } from '../audit-stream.types';
+import {
+  StoredAuditStreamRecord as AuditStreamRecord,
+  StoredAuditStreamCheckpoint as AuditStreamCheckpoint,
+} from './audit-stream-storage.types';
 
 /**
  * In-memory audit stream store for testing and development only.
@@ -41,8 +43,8 @@ export class InMemoryAuditStreamStore extends AuditStreamStore {
       payloadHash,
       hmacSignature,
       keyId,
-      timestamp: new Date(),
-      createdAt: new Date(),
+      timestamp: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     };
 
     records.push(record);
@@ -75,7 +77,7 @@ export class InMemoryAuditStreamStore extends AuditStreamStore {
       sequence,
       headHash,
       keyId,
-      createdAt: new Date(),
+      createdAt: new Date().toISOString(),
     };
 
     this.checkpoints.set(streamId, checkpoint);
@@ -114,12 +116,11 @@ export class InMemoryAuditStreamStore extends AuditStreamStore {
 
     return {
       valid: sequenceValid && hashValid,
-      reason:
-        !sequenceValid
-          ? 'sequence_mismatch'
-          : !hashValid
-            ? 'hash_mismatch'
-            : undefined,
+      reason: !sequenceValid
+        ? 'sequence_mismatch'
+        : !hashValid
+          ? 'hash_mismatch'
+          : undefined,
       details: {
         recordFound: true,
         sequenceValid,

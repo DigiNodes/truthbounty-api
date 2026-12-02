@@ -26,7 +26,9 @@ describe('DurableAuditStreamStore', () => {
     } as any;
 
     dataSource = {
-      transaction: jest.fn((cb) => cb({ getRepository: jest.fn(() => recordRepo) })),
+      transaction: jest.fn((cb) =>
+        cb({ getRepository: jest.fn(() => recordRepo) }),
+      ),
     } as any;
 
     store = new DurableAuditStreamStore(recordRepo, checkpointRepo, dataSource);
@@ -49,7 +51,13 @@ describe('DurableAuditStreamStore', () => {
         payloadHash: 'hash1',
       });
 
-      const result1 = await store.append(streamId, 'hash1', 'sig1', 'key1', '0');
+      const result1 = await store.append(
+        streamId,
+        'hash1',
+        'sig1',
+        'key1',
+        '0',
+      );
 
       expect(result1.sequence).toBe(1);
       expect(dataSource.transaction).toHaveBeenCalled();
@@ -133,12 +141,7 @@ describe('DurableAuditStreamStore', () => {
         return cb(manager);
       });
 
-      const result = await store.createCheckpoint(
-        streamId,
-        5,
-        'hash5',
-        'key1',
-      );
+      const result = await store.createCheckpoint(streamId, 5, 'hash5', 'key1');
 
       expect(result.sequence).toBe(5);
       expect(result.streamId).toBe(streamId);
@@ -151,6 +154,7 @@ describe('DurableAuditStreamStore', () => {
         sequence: 3,
         headHash: 'hash3',
         keyId: 'key1',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
       };
 
       (checkpointRepo.findOne as jest.Mock).mockResolvedValue(checkpoint);

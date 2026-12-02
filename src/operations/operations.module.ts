@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AdminModule } from '../admin/admin.module';
-import { CommonModule } from '../common/common.module';
+import { GracefulShutdownModule } from '../common/lifecycle/graceful-shutdown.module';
 import { V2OutboxMessage } from '../v2/outbox/entities/v2-outbox-message.entity';
 import {
   InMemoryOperationsAuditStore,
@@ -18,10 +18,7 @@ import { OperationsController } from './operations.controller';
 import { OperationsService } from './operations.service';
 import { OutboxOperationsQueueSource } from './outbox-operations.source';
 import { OperationsRetentionService } from './operations-retention.service';
-import {
-  OperationsIdempotencyKey,
-  OperationsAuditLog,
-} from './entities';
+import { OperationsIdempotencyKey, OperationsAuditLog } from './entities';
 
 /**
  * UX-BE-004 (#595), PREWAVE-BE-110 (#811): protected operations, safe-retry,
@@ -60,7 +57,7 @@ import {
 @Module({
   imports: [
     AdminModule,
-    CommonModule,
+    GracefulShutdownModule,
     ScheduleModule.forRoot(),
     TypeOrmModule.forFeature([
       V2OutboxMessage,

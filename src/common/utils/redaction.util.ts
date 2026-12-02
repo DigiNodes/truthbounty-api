@@ -30,6 +30,14 @@ export function redactSensitiveData(input: unknown): string {
   return redacted;
 }
 
+export function redactPromptText(input: string): {
+  text: string;
+  redacted: boolean;
+} {
+  const text = redactSensitiveData(input);
+  return { text, redacted: text !== input };
+}
+
 export function redactObject(obj: any): any {
   if (obj === null || obj === undefined) {
     return obj;
@@ -61,7 +69,11 @@ export function redactObject(obj: any): any {
     ];
 
     const normalizedKey = key.toLowerCase();
-    if (sensitiveKeys.some((sensitive) => sensitive.toLowerCase() === normalizedKey)) {
+    if (
+      sensitiveKeys.some(
+        (sensitive) => sensitive.toLowerCase() === normalizedKey,
+      )
+    ) {
       redactedObj[key] = '[REDACTED]';
     } else {
       redactedObj[key] = redactObject(obj[key]);

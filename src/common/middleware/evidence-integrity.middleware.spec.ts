@@ -1,5 +1,5 @@
 import { CID } from 'multiformats/cid';
-import { Digest } from 'multiformats/hashes/digest';
+import * as Digest from 'multiformats/hashes/digest';
 import { sha256 } from 'multiformats/hashes/sha2';
 import { EvidenceIntegrityMiddleware } from './evidence-integrity.middleware';
 import * as cidVerifier from '../../storage/cid-verifier';

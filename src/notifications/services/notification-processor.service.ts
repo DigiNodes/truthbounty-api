@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { LessThan, Repository } from 'typeorm';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue, Job } from 'bullmq';
 import { OutboxEvent } from '../../outbox/entities/outbox-event.entity';
@@ -83,7 +83,8 @@ export class NotificationProcessor {
    * This is the main entry point called by BullMQ worker
    */
   async processJob(job: Job<NotificationProcessorJob>): Promise<any> {
-    const { outboxEventId, eventType, recipientIds, payload, idempotencyKey } = job.data;
+    const { outboxEventId, eventType, recipientIds, payload, idempotencyKey } =
+      job.data;
 
     this.logger.log(
       `Processing notification job ${job.id}: ${eventType} to ${recipientIds.length} recipients`,
@@ -106,19 +107,26 @@ export class NotificationProcessor {
 
       // Orchestrate delivery to all recipients and get structured results
       const deliveryResult: NotificationDeliveryResult =
-        await this.orchestrator.deliverNotification(eventType, recipientIds, payload);
+        await this.orchestrator.deliverNotification(
+          eventType,
+          recipientIds,
+          payload,
+        );
 
       // Log detailed outcomes for observability
       this.logger.log(
         `Notification job ${job.id} delivery complete: ` +
-        `${deliveryResult.successfulRecipients}/${deliveryResult.totalRecipients} recipients succeeded, ` +
-        `${deliveryResult.skippedRecipients} skipped, ` +
-        `${deliveryResult.retryableRecipients} retryable failures, ` +
-        `${deliveryResult.terminalRecipients} terminal failures`,
+          `${deliveryResult.successfulRecipients}/${deliveryResult.totalRecipients} recipients succeeded, ` +
+          `${deliveryResult.skippedRecipients} skipped, ` +
+          `${deliveryResult.retryableRecipients} retryable failures, ` +
+          `${deliveryResult.terminalRecipients} terminal failures`,
       );
 
       // Determine outbox event final state based on delivery outcomes
-      const finalStatus = this.determineOutboxStatus(deliveryResult, outboxEvent);
+      const finalStatus = this.determineOutboxStatus(
+        deliveryResult,
+        outboxEvent,
+      );
 
       if (finalStatus === 'DISPATCHED') {
         // At least one recipient was successfully delivered
@@ -182,8 +190,8 @@ export class NotificationProcessor {
 
         this.logger.error(
           `Notification job ${job.id} dead-lettered: no successful deliveries, ` +
-          `${deliveryResult.terminalRecipients} terminal failures, ` +
-          `${deliveryResult.skippedRecipients} skipped`,
+            `${deliveryResult.terminalRecipients} terminal failures, ` +
+            `${deliveryResult.skippedRecipients} skipped`,
         );
 
         return {
@@ -335,7 +343,9 @@ export class NotificationProcessor {
 
     return new Error(
       `Retryable delivery failures: ${channelErrors.slice(0, 3).join('; ')}` +
-      (channelErrors.length > 3 ? ` and ${channelErrors.length - 3} more` : ''),
+        (channelErrors.length > 3
+          ? ` and ${channelErrors.length - 3} more`
+          : ''),
     );
   }
 
@@ -489,7 +499,7 @@ export class NotificationProcessor {
 
     const result = await this.outboxRepository.delete({
       status: 'DISPATCHED',
-      processedAt: () => `processed_at < '${cutoffDate.toISOString()}'`,
+      processedAt: LessThan(cutoffDate),
     });
 
     const deleted = result.affected || 0;

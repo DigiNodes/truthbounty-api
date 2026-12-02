@@ -1,12 +1,12 @@
 export interface AuthenticatedPrincipal {
   address: string;
-  userId?: string;
+  userId?: string | null;
   sub?: string;
   user?: {
     id?: string;
     role?: string;
     [key: string]: any;
-  };
+  } | null;
   [key: string]: any;
 }
 
@@ -24,8 +24,10 @@ export function isAuthenticatedRequest(req: any): req is AuthenticatedRequest {
   return (
     principal !== null &&
     typeof principal === 'object' &&
-    ((typeof principal.address === 'string' && principal.address.trim().length > 0) ||
-      (typeof principal.userId === 'string' && principal.userId.trim().length > 0) ||
+    ((typeof principal.address === 'string' &&
+      principal.address.trim().length > 0) ||
+      (typeof principal.userId === 'string' &&
+        principal.userId.trim().length > 0) ||
       (principal.user !== null && typeof principal.user === 'object'))
   );
 }
@@ -41,7 +43,8 @@ export function getVerifiedPrincipalAddress(req: any): string | null {
     return null;
   }
   const principal = req.user || req.use;
-  return typeof principal.address === 'string' && principal.address.trim().length > 0
+  return typeof principal.address === 'string' &&
+    principal.address.trim().length > 0
     ? principal.address.trim().toLowerCase()
     : null;
 }
@@ -63,7 +66,10 @@ export function extractCapabilitySubject(
   }
 
   // Precedence 1: Linked user ID
-  if (typeof principal.userId === 'string' && principal.userId.trim().length > 0) {
+  if (
+    typeof principal.userId === 'string' &&
+    principal.userId.trim().length > 0
+  ) {
     return principal.userId.trim();
   }
   if (
@@ -75,7 +81,10 @@ export function extractCapabilitySubject(
   }
 
   // Precedence 2: Wallet-only address (normalized to lowercase)
-  if (typeof principal.address === 'string' && principal.address.trim().length > 0) {
+  if (
+    typeof principal.address === 'string' &&
+    principal.address.trim().length > 0
+  ) {
     return principal.address.trim().toLowerCase();
   }
 

@@ -5,6 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Stake } from '../staking/entities/stake.entity';
 import { Wallet } from '../entities/wallet.entity';
 import { User } from '../entities/user.entity';
+import { Claim } from '../claims/entities/claim.entity';
+import { AggregationModule } from '../aggregation/aggregation.module';
 import { BullModule } from '@nestjs/bullmq';
 import { BullBoardModule } from '@bull-board/nestjs';
 import { BullMQAdapter } from '@bull-board/api/bullMQAdapter';
@@ -19,7 +21,14 @@ import { NotificationsRetentionService } from '../notifications/notifications-re
 @Module({
   imports: [
     RedisModule,
-    TypeOrmModule.forFeature([Stake, Wallet, Claim, User, Notification, DeliveryHistory]),
+    TypeOrmModule.forFeature([
+      Stake,
+      Wallet,
+      Claim,
+      User,
+      Notification,
+      DeliveryHistory,
+    ]),
     AggregationModule,
     SybilResistanceModule,
     BullModule.registerQueue(

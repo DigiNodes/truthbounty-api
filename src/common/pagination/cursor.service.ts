@@ -19,7 +19,7 @@ import {
   Optional,
   Inject,
 } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 
 export const CURSOR_VERSION = 1 as const;
 export const CURSOR_DEFAULT_TTL_SECONDS = 60 * 60; // 1 hour
@@ -85,6 +85,7 @@ export interface CursorServiceOptions {
   /** TTL in seconds for issued cursors. */
   ttlSeconds?: number;
   /** Clock injection for testability. */
+  now?: () => number;
   nowFns?: () => number;
 }
 
@@ -121,8 +122,8 @@ export class CursorService {
       0,
       CURSOR_MAX_PREVIOUS_KEYS,
     );
-    this.ttdSeconds = resolved.ttlSeconds ?? CURSOR_DEFAULT_TTL_SECONDS;
-    this.nowFns = resolved.nowFns ?? (() => Date.now());
+    this.ttlSeconds = resolved.ttlSeconds ?? CURSOR_DEFAULT_TTL_SECONDS;
+    this.nowFns = resolved.now ?? resolved.nowFns ?? (() => Date.now());
   }
 
   private static resolveOptionsFromEnv(): CursorServiceOptions {
@@ -166,7 +167,7 @@ export class CursorService {
       throw new Error('CursorService.encode: position is required');
     }
     const now = this.nowFns();
-    const expiresAt = input.expiresAtMx ?? now + this.ttlSeconds * 1000;
+    const expiresAt = input.expiresAtMs ?? now + this.ttlSeconds * 1000;
     if (!expiresAt || expiresAt <= now) {
       throw new Error('CursorService.encode: expiry must be in the future');
     }
@@ -315,7 +316,7 @@ export class CursorService {
         artifactChecksum: input.release.artifactChecksum,
       },
     };
-    return createHmac('sha256')
+    return createHash('sha256')
       .update(JSON.stringify(canonical))
       .digest('base64url');
   }

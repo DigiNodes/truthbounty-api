@@ -1,3 +1,4 @@
+import { EnvironmentValidationService } from './config/environment-validation.service';
 import { getNestRuntimeConfig } from './config/runtime-config';
 import { Module, Logger } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -67,7 +68,7 @@ import { IndexerModule } from './indexer/indexer.module';
 import { V2OutboxModule } from './v2/outbox/v2-outbox.module';
 import { CredentialRotationModule } from './security/credential-rotation.module';
 import { OperationsModule } from './operations/operations.module';
-import { WebhooksModule } from './webhooks/webhooks.module';
+
 import { GracefulShutdownModule } from './common/lifecycle/graceful-shutdown.module';
 import { GracefulShutdownService } from './common/lifecycle/graceful-shutdown.service';
 import { NotificationsModule as OutboundWebhooksNotificationsModule } from './notifications/notifications.module';
@@ -77,12 +78,15 @@ import { WebhooksModule } from './webhooks/webhooks.module';
 
 // In-memory storage for development (no Redis needed)
 class ThrottlerMemoryStorage {
-  private storage = new Map<string, {
-    totalHits: number;
-    expiresAt: number;
-    blockExpiresAt: number;
-    isBlocked: boolean;
-  }>();
+  private storage = new Map<
+    string,
+    {
+      totalHits: number;
+      expiresAt: number;
+      blockExpiresAt: number;
+      isBlocked: boolean;
+    }
+  >();
   private readonly logger = new Logger('ThrottlerMemoryStorage');
 
   constructor() {
@@ -251,10 +255,7 @@ async function createThrottlerStorage(
   if (useRedis) {
     try {
       const Redis = (await import('ioredis')).default;
-      const redisHost = configService.get(
-        'throttler.redis.host',
-        'localhost',
-      );
+      const redisHost = configService.get('throttler.redis.host', 'localhost');
       const redisPort = configService.get('throttler.redis.port', 6379);
 
       const redis = new Redis({

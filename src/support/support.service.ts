@@ -5,9 +5,13 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, LessThanOrEqual, MoreThan } from 'typeorm';
+import { In, Repository, LessThanOrEqual, MoreThan } from 'typeorm';
 import { randomUUID } from 'crypto';
-import { CreateSupportRequestDto } from './dto/create-support-request.dto';
+import {
+  CreateSupportRequestDto,
+  SUPPORT_CATEGORIES,
+  SupportCategory,
+} from './dto/create-support-request.dto';
 import { SupportRequest } from './entities/support-request.entity';
 import { SupportEncryptionService } from './support-encryption.service';
 
@@ -60,7 +64,8 @@ export class SupportRequestService {
     input: CreateSupportRequestDto,
   ): Promise<SupportRequestSubmission> {
     const normalized = this.normalizeRequest(input);
-    const fingerprintKey = this.encryptionService.computeFingerprintKey(normalized);
+    const fingerprintKey =
+      this.encryptionService.computeFingerprintKey(normalized);
 
     // Check for duplicate by fingerprint (atomic via unique constraint)
     const duplicate = await this.findDuplicate(fingerprintKey);
@@ -114,8 +119,13 @@ export class SupportRequestService {
       };
     } catch (error) {
       // Handle unique constraint violation (race condition on duplicate)
-      if (error.code === '23505' && error.constraint === 'UQ_support_requests_fingerprintKey') {
-        this.logger.warn('Duplicate support request detected on save (race condition)');
+      if (
+        error.code === '23505' &&
+        error.constraint === 'UQ_support_requests_fingerprintKey'
+      ) {
+        this.logger.warn(
+          'Duplicate support request detected on save (race condition)',
+        );
         const existing = await this.supportRequestRepository.findOne({
           where: { fingerprintKey },
         });
@@ -164,7 +174,10 @@ export class SupportRequestService {
     return entities.map((entity) => this.decryptRecord(entity));
   }
 
-  async deleteSupportRequest(id: string, actor: SupportStaffActor): Promise<boolean> {
+  async deleteSupportRequest(
+    id: string,
+    actor: SupportStaffActor,
+  ): Promise<boolean> {
     this.assertSupportStaff(actor);
 
     const entity = await this.supportRequestRepository.findOne({
@@ -190,7 +203,7 @@ export class SupportRequestService {
         expiresAt: LessThanOrEqual(now),
         status: 'submitted', // Only clean up active records
       },
-      select: ['id', 'reference'],
+      select: { id: true, reference: true },
     });
 
     if (expired.length === 0) {
@@ -202,7 +215,7 @@ export class SupportRequestService {
 
     // Delete expired records
     await this.supportRequestRepository.delete({
-      id: expiredIds as any,
+      id: In(expiredIds),
     });
 
     this.logger.log(
@@ -212,13 +225,21 @@ export class SupportRequestService {
     return expiredIds;
   }
 
-  private normalizeRequest(input: CreateSupportRequestDto): Required<Pick<CreateSupportRequestDto, 'category' | 'contact' | 'description' | 'release'>> & {
-      diagnostics: string[];
-    } {
+  private normalizeRequest(input: CreateSupportRequestDto): Pick<
+    CreateSupportRequestDto,
+    'category' | 'contact' | 'description' | 'release'
+  > & {
+    diagnostics: string[];
+  } {
     const description = this.filteredText(input.description);
     const category = this.filteredText(input.category).toLowerCase();
+    if (!(SUPPORT_CATEGORIES as readonly string[]).includes(category)) {
+      throw new BadRequestException('Invalid support category');
+    }
     const contact = this.filteredText(input.contact).trim();
-    const release = input.release ? this.filteredText(input.release) : undefined;
+    const release = input.release
+      ? this.filteredText(input.release)
+      : undefined;
     const diagnostics = (input.diagnostics ?? [])
       .map((item) => this.filteredText(item))
       .filter(Boolean)
@@ -230,7 +251,7 @@ export class SupportRequestService {
     );
 
     return {
-      category: category as string,
+      category: category as SupportCategory,
       contact,
       description,
       release,
@@ -249,7 +270,7 @@ export class SupportRequestService {
         createdAt: MoreThan(cutoff),
         status: 'submitted',
       },
-      select: ['id', 'encryptedContact'],
+      select: { id: true, encryptedContact: true },
     });
 
     // Decrypt and count matching contacts
@@ -322,7 +343,11 @@ export class SupportRequestService {
       );
     }
 
-    if (/\b(?:private key|secret|token|seed phrase|mnemonic|password|authorization)\b/i.test(diagnostic)) {
+    if (
+      /\b(?:private key|secret|token|seed phrase|mnemonic|password|authorization)\b/i.test(
+        diagnostic,
+      )
+    ) {
       throw new BadRequestException(
         'Support request rejected: contains sensitive or non-public content that cannot be stored.',
       );
@@ -364,10 +389,16 @@ export class SupportRequestService {
     }
   }
 
-  private audit(action: string, target: string, actor: SupportStaffActor): void {
+  private audit(
+    action: string,
+    target: string,
+    actor: SupportStaffActor,
+  ): void {
     const actorId =
       actor.userId ?? actor.user?.id ?? actor.sub ?? 'authenticated-staff';
-    this.logger.log(`Support request ${action}; actor=${actorId}; target=${target}`);
+    this.logger.log(
+      `Support request ${action}; actor=${actorId}; target=${target}`,
+    );
   }
 
   /**

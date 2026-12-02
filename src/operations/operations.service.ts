@@ -363,7 +363,7 @@ export class OperationsService {
       );
       throw new OperationsError(
         500,
-        PublicErrorCode.INTERNAL_ERROR,
+        PublicErrorCode.INTERNAL_SERVER_ERROR,
         null,
         auditId,
         'An unexpected error occurred while processing the retry.',

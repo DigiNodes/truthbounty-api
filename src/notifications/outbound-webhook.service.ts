@@ -1,10 +1,18 @@
-import { Injectable, Logger, NotFoundException, BadRequestException } from '@nestjs/common';
-import { InjectRepository } from '@typeorm/nestjs-typeorm';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { createHmac, randomUUID, randomBytes } from 'crypto';
+import { createHash, createHmac, randomUUID, randomBytes } from 'crypto';
 import { promises as dns } from 'dns';
 import { isIP } from 'net';
-import { WebhookEndpointEntity, WebhookEndpointStatus } from './entities/webhook-endpoint.entity';
+import {
+  WebhookEndpointEntity,
+  WebhookEndpointStatus,
+} from './entities/webhook-endpoint.entity';
 import {
   WebhookDeliveryEntity,
   WebhookDeliveryStatus,
@@ -20,7 +28,7 @@ export const WEBHOOK_ATTEMPT_HEADER = 'X-Webhook-Attempt';
 /** Default maximum replay window in seconds. */
 export const DEFAULT_MAX_SKEW = 300;
 
-export interface WebhookEnvelope<T=unknown> {
+export interface WebhookEnvelope<T = unknown> {
   id: string;
   type: string;
   version: string;
@@ -86,7 +94,10 @@ export class OutboundWebhookService {
     return this.endpointsRepo.save(endpoint);
   }
 
-  async rotateSecret(endpointId: string, gracePeriodMs = 86_400_000): Promise<WebhookEndpointEntity> {
+  async rotateSecret(
+    endpointId: string,
+    gracePeriodMs = 86_400_000,
+  ): Promise<WebhookEndpointEntity> {
     const endpoint = await this.getEndpointOrFail(endpointId);
     const newSecret = randomBytes(32).toString('hex');
     endpoint.previousSecret = endpoint.secret;
@@ -149,7 +160,9 @@ export class OutboundWebhookService {
     // If the hostname is a literal IP, validate directly.
     if (isIP(hostname)) {
       if (this.isUnsafeIp(hostname)) {
-        throw new BadRequestException('Webhook URL must not target private or internal addresses');
+        throw new BadRequestException(
+          'Webhook URL must not target private or internal addresses',
+        );
       }
       return;
     }
@@ -159,16 +172,22 @@ export class OutboundWebhookService {
     try {
       addresses = await this.resolveHostname(hostname);
     } catch {
-      throw new BadRequestException('Webhook URL hostname could not be resolved');
+      throw new BadRequestException(
+        'Webhook URL hostname could not be resolved',
+      );
     }
 
     if (addresses.length === 0) {
-      throw new BadRequestException('Webhook URL hostname did not resolve to any address');
+      throw new BadRequestException(
+        'Webhook URL hostname did not resolve to any address',
+      );
     }
 
     for (const address of addresses) {
       if (this.isUnsafeIp(address)) {
-        throw new BadRequestException('Webhook URL must not target private or internal addresses');
+        throw new BadRequestException(
+          'Webhook URL must not target private or internal addresses',
+        );
       }
     }
   }
@@ -189,7 +208,9 @@ export class OutboundWebhookService {
   ): Promise<WebhookDeliveryEntity> {
     const endpoint = await this.getEndpointOrFail(endpointId);
     if (endpoint.status !== WebhookEndpointStatus.ACTIVE) {
-      throw new BadRequestException(`Webhook endpoint ${endpointId} is not active`);
+      throw new BadRequestException(
+        `Webhook endpoint ${endpointId} is not active`,
+      );
     }
     if (
       endpoint.eventTypes.length > 0 &&
@@ -203,8 +224,15 @@ export class OutboundWebhookService {
     // Re-validate at delivery time to close the TOCTU-DNS window.
     await this.validateEndpointUrl(endpoint.url);
 
-    const deliveryId = this.deriveDeliveryId(endpointId, eventType, options.eventId);
-    const maxAttempts = Math.min(Math.max(1, options.maxAttempts ?? endpoint.maxAttempts), 10);
+    const deliveryId = this.deriveDeliveryId(
+      endpointId,
+      eventType,
+      options.eventId,
+    );
+    const maxAttempts = Math.min(
+      Math.max(1, options.maxAttempts ?? endpoint.maxAttempts),
+      10,
+    );
     const retryDelays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
 
     let last: WebhookDeliveryEntity | null = null;
@@ -223,7 +251,8 @@ export class OutboundWebhookService {
       }
 
       if (attempt < maxAttempts) {
-        const delay = retryDelays[Math.min(attempt - 1, retryDelays.length - 1)];
+        const delay =
+          retryDelays[Math.min(attempt - 1, retryDelays.length - 1)];
         await this.sleep(delay);
       }
     }
@@ -300,7 +329,8 @@ export class OutboundWebhookService {
         record.status = WebhookDeliveryStatus.FAILED;
         record.responseStatus = response.status;
         record.responseBody = responseBody;
-        record.errorMessage = 'Redirects are not allowed for webhook deliveries';
+        record.errorMessage =
+          'Redirects are not allowed for webhook deliveries';
         record.durationMs = durationMs;
         return this.deliveriesRepo.save(record);
       }
@@ -338,9 +368,15 @@ export class OutboundWebhookService {
    * Stable delivery ID for a logical event. Derived deterministically from
    * (endpoint, eventType, eventId) so duplicate enqueues collapse onto the same id.
    */
-  deriveDeliveryId(endpointId: string, eventType: string, eventId?: string): string {
-    const key = eventId ? `${endpointId}:${eventType}:${eventId}` : randomUUID();
-    return createHmac('sha256').update(key).digest('hex');
+  deriveDeliveryId(
+    endpointId: string,
+    eventType: string,
+    eventId?: string,
+  ): string {
+    const key = eventId
+      ? `${endpointId}:${eventType}:${eventId}`
+      : randomUUID();
+    return createHash('sha256').update(key).digest('hex');
   }
 
   /**
@@ -386,7 +422,9 @@ export class OutboundWebhookService {
   }
 
   /** Return the audit history for a logical delivery ID. */
-  async getDeliveryHistory(deliveryId: string): Promise<WebhookDeliveryEntity[]> {
+  async getDeliveryHistory(
+    deliveryId: string,
+  ): Promise<WebhookDeliveryEntity[]> {
     return this.deliveriesRepo.find({
       where: { deliveryId },
       order: { attempt: 'ASC' },

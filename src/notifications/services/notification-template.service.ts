@@ -6,7 +6,7 @@ import { EventType } from '../enums/event-type.enum';
 
 /**
  * NotificationTemplateService
- * 
+ *
  * Manages notification templates and provides template initialization.
  * Handles:
  * - Template CRUD operations
@@ -60,7 +60,8 @@ export class NotificationTemplateService {
       template.subjectTemplate = subjectTemplate;
       template.bodyTemplate = bodyTemplate;
       if (options?.htmlTemplate) template.htmlTemplate = options.htmlTemplate;
-      if (options?.markdownTemplate) template.markdownTemplate = options.markdownTemplate;
+      if (options?.markdownTemplate)
+        template.markdownTemplate = options.markdownTemplate;
       if (options?.variables) template.variables = options.variables;
       template.version = (template.version || 1) + 1;
     }
@@ -71,7 +72,10 @@ export class NotificationTemplateService {
   /**
    * Get template for event type and locale
    */
-  async getTemplate(eventType: EventType, locale: string = 'en'): Promise<NotificationTemplate | null> {
+  async getTemplate(
+    eventType: EventType,
+    locale: string = 'en',
+  ): Promise<NotificationTemplate | null> {
     return this.templateRepository.findOne({
       where: { type: eventType as any, locale, active: true },
     });
@@ -80,7 +84,9 @@ export class NotificationTemplateService {
   /**
    * Get all templates for an event type
    */
-  async getTemplatesByEventType(eventType: EventType): Promise<NotificationTemplate[]> {
+  async getTemplatesByEventType(
+    eventType: EventType,
+  ): Promise<NotificationTemplate[]> {
     return this.templateRepository.find({
       where: { type: eventType as any, active: true },
       order: { locale: 'ASC' },
@@ -101,7 +107,9 @@ export class NotificationTemplateService {
   async initializeDefaultTemplates(): Promise<number> {
     let count = 0;
 
-    for (const [eventType, templates] of Object.entries(this.DEFAULT_TEMPLATES)) {
+    for (const [eventType, templates] of Object.entries(
+      this.DEFAULT_TEMPLATES,
+    )) {
       for (const [locale, template] of Object.entries(templates)) {
         try {
           await this.upsertTemplate(
@@ -238,7 +246,7 @@ export class NotificationTemplateService {
       },
     },
 
-    [EventType.MODERATOR_ACTION]: {
+    [EventType.MODERATION_ACTION]: {
       en: {
         subject: 'Moderator Action on Your Account',
         body: 'A moderator action has been taken on your account.\n\nAction: {{actionType}}\nReason: {{reason}}\n\nAppeal: {{appealUrl}}',

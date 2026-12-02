@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-export class CreateClaimDTO {
+export class CreateClaimDto {
   @ApiProperty({
     description: 'Title of the claim',
     example: 'Climate change is accelerating faster than predicted',

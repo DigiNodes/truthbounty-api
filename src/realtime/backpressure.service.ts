@@ -15,16 +15,15 @@ export interface ChainRestampAnchor {
   readonly artifactChecksum: string;
 }
 
-export interface RealtimeMessage<T extends ProtectedPayload = ProtectedPayload> {
+export interface RealtimeMessage<
+  T extends ProtectedPayload = ProtectedPayload,
+> {
   readonly sequence: number;
   readonly payload: T;
 }
 
 export type DropReason =
-  | 'queue-overflow'
-  | 'heartbeat-loss'
-  | 'shutdown'
-  | 'slowconsumer';
+  'queue-overflow' | 'heartbeat-loss' | 'shutdown' | 'slowconsumer';
 
 export interface DropInfo {
   readonly connectionId: string;
@@ -121,7 +120,7 @@ interface ResumeRecord<T extends ProtectedPayload> {
 const DEFAULT_MAX_QUEUE_DEPTH = 256;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 15_000;
 const DEFAULT_HEARTBEAT_TIMEOUT_MS = 45_000;
-const DEFAULT_MAX_TOTAL_BUFFEREDD = 4096;
+const DEFAULT_MAX_TOTAL_BUFFERED = 4096;
 const DEFAULT_RESUME_TOKEN_TTL_MS = 60_000;
 const DEFAULT_MAX_RESUME_BUFFER = 512;
 
@@ -136,7 +135,11 @@ function assertAnchor(anchor: ChainRestampAnchor): void {
   if (!releaseId || typeof releaseId !== 'string') {
     throw new BackpressureError('stale-anchor', 'missing releaseId');
   }
-  if (typeof deploymentBlock !== 'number' || !Number.isFinite(deploymentBlock) || deploymentBlock < 0) {
+  if (
+    typeof deploymentBlock !== 'number' ||
+    !Number.isFinite(deploymentBlock) ||
+    deploymentBlock < 0
+  ) {
     throw new BackpressureError('stale-anchor', 'invalid deploymentBlock');
   }
   if (!artifactChecksum || typeof artifactChecksum !== 'string') {
@@ -153,7 +156,9 @@ function anchorsEqual(a: ChainRestampAnchor, b: ChainRestampAnchor): boolean {
   );
 }
 
-export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> extends EventEmitter {
+export class BackpressureService<
+  T extends ProtectedPayload = ProtectedPayload,
+> extends EventEmitter {
   private readonly connections = new Map<string, ConnectionState<T>>();
   private readonly resumeRecords = new Map<string, ResumeRecord<T>>();
   private readonly defaultMaxQueueDepth: number;
@@ -169,15 +174,17 @@ export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> 
 
   constructor(config: BackpressureConfig = {}) {
     super();
-    this.defaultMaxQueueDepth = config.defaultMaxQueueDepth ?? DEFAULT_MAX_QUEUE_DEPTH;
+    this.defaultMaxQueueDepth =
+      config.defaultMaxQueueDepth ?? DEFAULT_MAX_QUEUE_DEPTH;
     this.defaultHeartbeatIntervalMs =
       config.defaultHeartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
     this.defaultHeartbeatTimeoutMs =
       config.defaultHeartbeatTimeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS;
     this.maxTotalBufferedMessages =
       config.maxTotalBufferedMessages ?? DEFAULT_MAX_TOTAL_BUFFERED;
-    this.resumeTokenTtlMs = config.resumeTokenTtlMs ?? DEFAULT_RESUME_TOKEN_TTL_MS;
-    this.maxResumeBuffer = config.maxResumeBuffer ?? DEFAULT_MAX_RESUM_BUFFER;
+    this.resumeTokenTtlMs =
+      config.resumeTokenTtlMs ?? DEFAULT_RESUME_TOKEN_TTL_MS;
+    this.maxResumeBuffer = config.maxResumeBuffer ?? DEFAULT_MAX_RESUME_BUFFER;
     this.now = config.now ?? (() => Date.now());
   }
 
@@ -191,16 +198,23 @@ export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> 
     }
     assertAnchor(options.anchor);
     if (this.connections.has(options.connectionId)) {
-      throw new BackpressureError('duplicate-connection', 'connection already registered');
+      throw new BackpressureError(
+        'duplicate-connection',
+        'connection already registered',
+      );
     }
     const maxQueueDepth = options.maxQueueDepth ?? this.defaultMaxQueueDepth;
     if (!Number.isInteger(maxQueueDepth) || maxQueueDepth <= 0) {
       throw new Error('maxQueueDepth must be a positive integer');
     }
-    const heartbeatIntervalMs = options.heartbeatIntervalMs ?? this.defaultHeartbeatIntervalMs;
-    const heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? this.defaultHeartbeatTimeoutMs;
+    const heartbeatIntervalMs =
+      options.heartbeatIntervalMs ?? this.defaultHeartbeatIntervalMs;
+    const heartbeatTimeoutMs =
+      options.heartbeatTimeoutMs ?? this.defaultHeartbeatTimeoutMs;
     if (heartbeatTimeoutMs <= heartbeatIntervalMs) {
-      throw new Error('heartbeatTimeoutMs must be greater than heartbeatIntervalMs');
+      throw new Error(
+        'heartbeatTimeoutMs must be greater than heartbeatIntervalMs',
+      );
     }
     const now = this.now();
     this.connections.set(options.connectionId, {
@@ -237,7 +251,10 @@ export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> 
     }
     if (state.dropped) {
       // Dropped connections must resume before receiving new messages.
-      this.emit('message:rejected', { connectionId: state.id, reason: 'dropped' });
+      this.emit('message:rejected', {
+        connectionId: state.id,
+        reason: 'dropped',
+      });
       return;
     }
     if (message.sequence <= state.lastDeliveredSequence) {
@@ -300,7 +317,10 @@ export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> 
       const item = state.queue.shift();
       if (!item) break;
       delivered.push(item.message);
-      state.lastDeliveredSequence = Math.max(state.lastDeliveredSequence, item.message.sequence);
+      state.lastDeliveredSequence = Math.max(
+        state.lastDeliveredSequence,
+        item.message.sequence,
+      );
     }
     this.totalBufferedMessages -= delivered.length;
     if (delivered.length > 0) {
@@ -371,9 +391,10 @@ export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> 
       connectionId: state.id,
       anchor: { ...state.anchor },
       messages: trimmed,
-      expiresAtMs: state.resumeTokenSequence !== undefined
-        ? this.now() + this.resumeTokenTtlMs
-        : this.now() + this.resumeTokenTtlMs,
+      expiresAtMs:
+        state.resumeTokenSequence !== undefined
+          ? this.now() + this.resumeTokenTtlMs
+          : this.now() + this.resumeTokenTtlMs,
     });
 
     // Release the buffered payloads immediately to bound memory.
@@ -402,14 +423,29 @@ export class BackpressureService<T extends ProtectedPayload = ProtectedPayload> 
     assertAnchor(request.anchor);
     const record = this.resumeRecords.get(request.resumeToken);
     if (!record) {
-      return { ok: false, messages: [], gapDetected: true, reason: 'invalid-token' };
+      return {
+        ok: false,
+        messages: [],
+        gapDetected: true,
+        reason: 'invalid-token',
+      };
     }
     if (record.expiresAtMs <= this.now()) {
       this.resumeRecords.delete(request.resumeToken);
-      return { ok: false, messages: [], gapDetected: true, reason: 'invalid-token' };
+      return {
+        ok: false,
+        messages: [],
+        gapDetected: true,
+        reason: 'invalid-token',
+      };
     }
     if (!record.anchor || !anchorsEqual(record.anchor, request.anchor)) {
-      return { ok: false, messages: [], gapDetected: true, reason: 'stale-anchor' };
+      return {
+        ok: false,
+        messages: [],
+        gapDetected: true,
+        reason: 'stale-anchor',
+      };
     }
     this.resumeRecords.delete(request.resumeToken);
     return { ok: true, messages: record.messages, gapDetected: false };

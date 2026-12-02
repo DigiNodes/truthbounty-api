@@ -1,4 +1,10 @@
-import { Injectable, Logger, BadImplementationException, ConflictException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { BlockchainStateService } from './state.service';
 import { ClaimsCache } from '../cache/claims.cache';
@@ -155,7 +161,9 @@ export class ReorgDetectorService {
         `FINALITY_MAX_ANCESTOR_SEARCH must be a positive integer (got "${configAncestorSearchBudget}")`,
       );
     }
-    if (configAncestorSearchBudget > ReorgDetectorService.FINALITY_MAX_SANE_DEPTH) {
+    if (
+      configAncestorSearchBudget > ReorgDetectorService.FINALITY_MAX_SANE_DEPTH
+    ) {
       throw new Error(
         `FINALITY_MAX_ANCESTOR_SEARCH exceeds the sane upper bound of ${ReorgDetectorService.FINALITY_MAX_SANE_DEPTH} (got ${configAncestorSearchBudget})`,
       );
@@ -319,7 +327,7 @@ export class ReorgDetectorService {
         );
       }
       if (request.finalizedHead < request.targetHeight) {
-        throw new BadImplementationException(
+        throw new BadRequestException(
           `Finalized head ${request.finalizedHead} cannot be below target height ${request.targetHeight}`,
         );
       }
@@ -376,7 +384,7 @@ export class ReorgDetectorService {
       );
     }
     if (request.finalizedHead < request.targetHeight) {
-      throw new BadImplementationException(
+      throw new BadRequestException(
         `Finalized head ${request.finalizedHead} cannot be below target height ${request.targetHeight}`,
       );
     }
@@ -550,7 +558,7 @@ export class ReorgDetectorService {
       request.finalizedHead < 0 ||
       request.deploymentBlock < 0
     ) {
-      throw new BadImplementationException(
+      throw new BadRequestException(
         'Cursor heights must be non-negative integers',
       );
     }

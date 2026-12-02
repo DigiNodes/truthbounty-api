@@ -20,7 +20,7 @@ export interface RenderedNotification {
 
 /**
  * TemplateRenderer
- * 
+ *
  * Renders notification templates with event context.
  * Supports:
  * - Variable substitution ({{variable}} syntax)
@@ -76,7 +76,9 @@ export class TemplateRenderer {
     const subject = template.subjectTemplate
       ? this.interpolate(template.subjectTemplate, context)
       : this.generateSubject(eventType);
-    const html = template.htmlTemplate ? this.interpolateHtml(template.htmlTemplate, context) : null;
+    const html = template.htmlTemplate
+      ? this.interpolateHtml(template.htmlTemplate, context)
+      : null;
     const markdown = template.markdownTemplate
       ? this.interpolate(template.markdownTemplate, context)
       : null;
@@ -110,7 +112,7 @@ export class TemplateRenderer {
       [EventType.REPUTATION_CHANGED]: 'Reputation Update',
       [EventType.GOVERNANCE_PROPOSAL_CREATED]: 'New Governance Proposal',
       [EventType.GOVERNANCE_VOTE_REMINDER]: 'Vote Reminder',
-      [EventType.MODERATOR_ACTION]: 'Moderator Action',
+      [EventType.MODERATION_ACTION]: 'Moderator Action',
       [EventType.SECURITY_INCIDENT]: 'Security Alert',
     };
 
@@ -131,40 +133,58 @@ export class TemplateRenderer {
   /**
    * Build generic notification body from context
    */
-  private buildGenericBody(eventType: EventType, context: Record<string, any>): string {
+  private buildGenericBody(
+    eventType: EventType,
+    context: Record<string, any>,
+  ): string {
     const messages: Record<EventType, (ctx: any) => string> = {
-      [EventType.CLAIM_CREATED]: (ctx) => `New claim created: "${ctx.title}" for ${ctx.amount} tokens`,
-      [EventType.VERIFICATION_ASSIGNED]: (ctx) => `You have been assigned to verify: "${ctx.claimTitle}"`,
-      [EventType.VERIFICATION_COMPLETED]: (ctx) => `Verification complete for: "${ctx.claimTitle}"`,
-      [EventType.DISPUTE_INITIATED]: (ctx) => `Dispute initiated on claim: "${ctx.claimTitle}"`,
-      [EventType.DISPUTE_RESOLVED]: (ctx) => `Dispute resolved on claim: "${ctx.claimTitle}"`,
-      [EventType.REWARD_DISTRIBUTED]: (ctx) => `You received ${ctx.amount} reward tokens`,
-      [EventType.REPUTATION_CHANGED]: (ctx) => `Your reputation changed by ${ctx.change > 0 ? '+' : ''}${ctx.change}`,
-      [EventType.GOVERNANCE_PROPOSAL_CREATED]: (ctx) => `New proposal: "${ctx.proposalTitle}"`,
-      [EventType.GOVERNANCE_VOTE_REMINDER]: (ctx) => `Vote ending soon: "${ctx.proposalTitle}"`,
-      [EventType.MODERATOR_ACTION]: (ctx) => `Moderation action taken on your account`,
+      [EventType.CLAIM_CREATED]: (ctx) =>
+        `New claim created: "${ctx.title}" for ${ctx.amount} tokens`,
+      [EventType.VERIFICATION_ASSIGNED]: (ctx) =>
+        `You have been assigned to verify: "${ctx.claimTitle}"`,
+      [EventType.VERIFICATION_COMPLETED]: (ctx) =>
+        `Verification complete for: "${ctx.claimTitle}"`,
+      [EventType.DISPUTE_INITIATED]: (ctx) =>
+        `Dispute initiated on claim: "${ctx.claimTitle}"`,
+      [EventType.DISPUTE_RESOLVED]: (ctx) =>
+        `Dispute resolved on claim: "${ctx.claimTitle}"`,
+      [EventType.REWARD_DISTRIBUTED]: (ctx) =>
+        `You received ${ctx.amount} reward tokens`,
+      [EventType.REPUTATION_CHANGED]: (ctx) =>
+        `Your reputation changed by ${ctx.change > 0 ? '+' : ''}${ctx.change}`,
+      [EventType.GOVERNANCE_PROPOSAL_CREATED]: (ctx) =>
+        `New proposal: "${ctx.proposalTitle}"`,
+      [EventType.GOVERNANCE_VOTE_REMINDER]: (ctx) =>
+        `Vote ending soon: "${ctx.proposalTitle}"`,
+      [EventType.MODERATION_ACTION]: (ctx) =>
+        `Moderation action taken on your account`,
       [EventType.SECURITY_INCIDENT]: (ctx) => `Security alert: ${ctx.message}`,
 
       // Fill in remaining types with generic messages
       [EventType.CLAIM_UPDATED]: () => 'A claim has been updated',
       [EventType.CLAIM_RESOLVED]: () => 'A claim has been resolved',
       [EventType.CLAIM_ARCHIVED]: () => 'A claim has been archived',
-      [EventType.VERIFICATION_CONTESTED]: () => 'A verification has been contested',
+      [EventType.VERIFICATION_CONTESTED]: () =>
+        'A verification has been contested',
       [EventType.DISPUTE_ESCALATED]: () => 'A dispute has been escalated',
       [EventType.GOVERNANCE_VOTE_CAST]: () => 'Your vote has been recorded',
-      [EventType.GOVERNANCE_VOTE_CLOSED]: () => 'Voting has closed on a proposal',
-      [EventType.GOVERNANCE_PROPOSAL_EXECUTED]: () => 'A governance proposal has been executed',
+      [EventType.GOVERNANCE_VOTE_CLOSED]: () =>
+        'Voting has closed on a proposal',
+      [EventType.GOVERNANCE_PROPOSAL_EXECUTED]: () =>
+        'A governance proposal has been executed',
       [EventType.REWARD_ELIGIBLE]: () => 'You are eligible for rewards',
       [EventType.REWARD_CLAIMED]: () => 'You claimed your rewards',
       [EventType.REPUTATION_WARNING]: () => 'Your reputation is at risk',
-      [EventType.REPUTATION_PENALTY]: () => 'Your reputation has been penalized',
+      [EventType.REPUTATION_PENALTY]: () =>
+        'Your reputation has been penalized',
       [EventType.STAKE_ADDED]: () => 'Your stake has been added',
       [EventType.STAKE_REMOVED]: () => 'Your stake has been removed',
       [EventType.STAKE_SLASHED]: () => 'Your stake has been slashed',
       [EventType.CONTENT_FLAGGED]: () => 'Your content has been flagged',
       [EventType.USER_RESTRICTED]: () => 'Your account has been restricted',
       [EventType.SYSTEM_ALERT]: () => 'System alert notification',
-      [EventType.MAINTENANCE_SCHEDULED]: () => 'Scheduled maintenance announcement',
+      [EventType.MAINTENANCE_SCHEDULED]: () =>
+        'Scheduled maintenance announcement',
     };
 
     const builder = messages[eventType];
@@ -237,7 +257,7 @@ export class TemplateRenderer {
       [EventType.REPUTATION_CHANGED]: 'Reputation Update',
       [EventType.GOVERNANCE_PROPOSAL_CREATED]: 'Vote Now',
       [EventType.GOVERNANCE_VOTE_REMINDER]: 'Voting Ending Soon',
-      [EventType.MODERATOR_ACTION]: 'Account Update',
+      [EventType.MODERATION_ACTION]: 'Account Update',
       [EventType.SECURITY_INCIDENT]: 'Security Alert',
 
       // Defaults for others
@@ -300,7 +320,8 @@ export class TemplateRenderer {
       template.subjectTemplate = subjectTemplate;
       template.bodyTemplate = bodyTemplate;
       if (options?.htmlTemplate) template.htmlTemplate = options.htmlTemplate;
-      if (options?.markdownTemplate) template.markdownTemplate = options.markdownTemplate;
+      if (options?.markdownTemplate)
+        template.markdownTemplate = options.markdownTemplate;
       if (options?.variables) template.variables = options.variables;
     }
 
@@ -310,7 +331,9 @@ export class TemplateRenderer {
   /**
    * Get all templates for an event type
    */
-  async getTemplatesForEvent(eventType: EventType): Promise<NotificationTemplate[]> {
+  async getTemplatesForEvent(
+    eventType: EventType,
+  ): Promise<NotificationTemplate[]> {
     return this.templateRepository.find({
       where: { type: eventType as any, active: true },
     });

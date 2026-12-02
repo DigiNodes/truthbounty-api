@@ -5,11 +5,13 @@ import { AuditStreamStore } from './audit-stream.store';
 import { AuditStreamRecordEntity } from '../entities/audit-stream-record.entity';
 import { AuditStreamCheckpointEntity } from '../entities/audit-stream-checkpoint.entity';
 import {
-  AuditStreamRecord,
-  AuditStreamCheckpoint,
   AuditStreamAppendResult,
   AuditStreamVerifyResult,
 } from '../audit-stream.types';
+import {
+  StoredAuditStreamRecord as AuditStreamRecord,
+  StoredAuditStreamCheckpoint as AuditStreamCheckpoint,
+} from './audit-stream-storage.types';
 
 @Injectable()
 export class DurableAuditStreamStore extends AuditStreamStore {
@@ -154,12 +156,11 @@ export class DurableAuditStreamStore extends AuditStreamStore {
 
     return {
       valid: sequenceValid && hashValid,
-      reason:
-        !sequenceValid
-          ? 'sequence_mismatch'
-          : !hashValid
-            ? 'hash_mismatch'
-            : undefined,
+      reason: !sequenceValid
+        ? 'sequence_mismatch'
+        : !hashValid
+          ? 'hash_mismatch'
+          : undefined,
       details: {
         recordFound: true,
         sequenceValid,
@@ -178,30 +179,9 @@ export class DurableAuditStreamStore extends AuditStreamStore {
       previousHash: entity.previousHash,
       payloadHash: entity.payloadHash,
       hmacSignature: entity.hmacSignature,
-      integrityHash: entity.hmacSignature,
       keyId: entity.keyId,
       timestamp,
       createdAt: entity.createdAt.toISOString(),
-      // Required payload fields - defaults for compatibility
-      eventId: '',
-      recordType: 'operational' as const,
-      action: '',
-      actorId: '',
-      actorType: 'system' as const,
-      targetType: '',
-      targetId: '',
-      capability: '',
-      authoritySource: 'service' as const,
-      authorityReference: '',
-      requestReference: '',
-      correlationId: '',
-      outcome: 'unknown',
-      chainContext: {
-        chainId: 0,
-        releaseId: '',
-        deploymentBlock: '0',
-        artifactChecksum: '0x',
-      },
     };
   }
 
@@ -213,15 +193,8 @@ export class DurableAuditStreamStore extends AuditStreamStore {
       streamId: entity.streamId,
       sequence: entity.sequence,
       headHash: entity.headHash,
-      checkpointHash: entity.headHash,
       keyId: entity.keyId,
-      timestamp,
-      chainContext: {
-        chainId: 0,
-        releaseId: '',
-        deploymentBlock: '0',
-        artifactChecksum: '0x',
-      },
+      createdAt: timestamp,
     };
   }
 }

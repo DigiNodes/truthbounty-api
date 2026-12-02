@@ -13,17 +13,24 @@ import { AuthenticatedPrincipal } from './types/authenticated-request';
  */
 @Injectable()
 export class OptionalJwtAuthGuard extends AuthGuard('jwt') {
-  handleRequest(
+  handleRequest<TUser = AuthenticatedPrincipal | null>(
     err: unknown,
-    user: AuthenticatedPrincipal | false | null | undefined,
+    user: unknown,
     _info: unknown,
     _context: ExecutionContext,
-  ): AuthenticatedPrincipal | null {
+  ): TUser {
     // Return user if authenticated, null if not (don't throw error).
     // Never return a stale or malformed principal.
-    if (err || !user || typeof user !== 'object') {
-      return null;
+    if (
+      err ||
+      !user ||
+      typeof user !== 'object' ||
+      !('address' in user) ||
+      typeof user.address !== 'string' ||
+      !user.address.trim()
+    ) {
+      return null as TUser;
     }
-    return user as AuthenticatedPrincipal;
+    return user as TUser;
   }
 }

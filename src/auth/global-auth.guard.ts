@@ -44,19 +44,27 @@ export class GlobalAuthGuard extends AuthGuard('jwt') {
     return true;
   }
 
-  handleRequest(
+  handleRequest<TUser = AuthenticatedPrincipal>(
     err: unknown,
-    user: AuthenticatedPrincipal | false | null | undefined,
+    user: unknown,
     _info: unknown,
-  ): AuthenticatedPrincipal {
+  ): TUser {
     if (err) {
       throw err instanceof Error
         ? err
         : new UnauthorizedException('Authentication required');
     }
-    if (!user || typeof user !== 'object') {
-      throw new ForbiddenException('Authentication required for this operation');
+    if (
+      !user ||
+      typeof user !== 'object' ||
+      !('address' in user) ||
+      typeof user.address !== 'string' ||
+      !user.address.trim()
+    ) {
+      throw new ForbiddenException(
+        'Authentication required for this operation',
+      );
     }
-    return user as AuthenticatedPrincipal;
+    return user as TUser;
   }
 }

@@ -6,6 +6,7 @@ import {
   Param,
   Delete,
   UseGuards,
+  Headers,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -84,8 +85,6 @@ export class AiAssistantController {
       idempotencyKey,
     );
   }
-
-
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a conversation' })

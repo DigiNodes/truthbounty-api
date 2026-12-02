@@ -5,6 +5,7 @@ import { NotificationPreference } from '../entities/notification-preference.enti
 import { DeliveryChannel } from '../interfaces/notification.types';
 import { EventType } from '../enums/event-type.enum';
 import { UpdatePreferenceSettingsDto } from '../dto/update-preference-settings.dto';
+import { PatchPreferencesDto } from '../dto/patch-preferences.dto';
 import { RedisService } from '../../redis/redis.service';
 import { DeliveryHistory } from '../entities/delivery-history.entity';
 import { Notification } from '../entities/notification.entity';
@@ -17,29 +18,11 @@ import {
 const QUIET_HOURS_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /**
- * Fields ordinary preference updates may change.
- *
- * `webhookConfig`, `userId`, `id`, `unsubscribeToken` and timestamps are
- * deliberately excluded: webhook secrets are write-only and handled by
- * WebhookPreferencesService, and the remaining fields are server-owned
- * (PREWAVE-BE-149/#849).
- */
-const UPDATABLE_PREFERENCE_FIELDS = [
-  'channels',
-  'categorySubscriptions',
-  'quietHours',
-  'digestPreferences',
-  'language',
-  'maxNotificationsPerDay',
-  'maxEmailsPerDay',
-  'emailAddress',
-  'pushConfig',
-] as const;
-
-/**
  * EMAIL channels eligible for the email-specific cap.
  */
-const EMAIL_CHANNELS: ReadonlySet<DeliveryChannel> = new Set([DeliveryChannel.EMAIL]);
+const EMAIL_CHANNELS: ReadonlySet<DeliveryChannel> = new Set([
+  DeliveryChannel.EMAIL,
+]);
 
 /**
  * Channels that are counted towards the overall daily notification cap.
@@ -88,7 +71,7 @@ return current
 
 /**
  * PreferenceEnforcer
- * 
+ *
  * Enforces user notification preferences during delivery.
  * Handles:
  * - Channel enablement (in-app, email, push, webhook, websocket)
@@ -157,11 +140,17 @@ export class PreferenceEnforcer {
    * Check if a notification category is enabled for a user
    * Returns true if not explicitly disabled (opt-out model)
    */
-  async isCategoryEnabled(userId: string, eventType: EventType): Promise<boolean> {
+  async isCategoryEnabled(
+    userId: string,
+    eventType: EventType,
+  ): Promise<boolean> {
     const pref = await this.getPreferences(userId);
 
     // If no category subscriptions defined, use all-enabled default
-    if (!pref.categorySubscriptions || Object.keys(pref.categorySubscriptions).length === 0) {
+    if (
+      !pref.categorySubscriptions ||
+      Object.keys(pref.categorySubscriptions).length === 0
+    ) {
       return true;
     }
 
@@ -311,7 +300,9 @@ export class PreferenceEnforcer {
         }
       } else if (overallCount > pref.maxNotificationsPerDay) {
         // Undo the increment we just made — we're over the cap.
-        await this.decrementQuota(overallKey).catch(() => {/* best-effort */});
+        await this.decrementQuota(overallKey).catch(() => {
+          /* best-effort */
+        });
         return {
           allowed: false,
           reason: 'overall_cap_reached',
@@ -339,7 +330,9 @@ export class PreferenceEnforcer {
           // Roll back the overall counter we may have already incremented.
           if (pref.maxNotificationsPerDay != null) {
             const overallKey = `quota:overall:${userId}:${this.utcDateKey()}`;
-            await this.decrementQuota(overallKey).catch(() => {/* best-effort */});
+            await this.decrementQuota(overallKey).catch(() => {
+              /* best-effort */
+            });
           }
           return {
             allowed: false,
@@ -348,11 +341,15 @@ export class PreferenceEnforcer {
           };
         }
       } else if (emailCount > pref.maxEmailsPerDay) {
-        await this.decrementQuota(emailKey).catch(() => {/* best-effort */});
+        await this.decrementQuota(emailKey).catch(() => {
+          /* best-effort */
+        });
         // Roll back overall counter too.
         if (pref.maxNotificationsPerDay != null) {
           const overallKey = `quota:overall:${userId}:${this.utcDateKey()}`;
-          await this.decrementQuota(overallKey).catch(() => {/* best-effort */});
+          await this.decrementQuota(overallKey).catch(() => {
+            /* best-effort */
+          });
         }
         return {
           allowed: false,
@@ -465,7 +462,7 @@ export class PreferenceEnforcer {
         qb.andWhere('dh.channel = :channel', { channel });
       }
 
-      return qb.getCount();
+      return await qb.getCount();
     } catch (err) {
       this.logger.error(
         `DB fallback count failed for user ${userId}: ${(err as Error).message}`,
@@ -484,42 +481,63 @@ export class PreferenceEnforcer {
    */
   async updatePreferences(
     userId: string,
-    updates: UpdatePreferenceSettingsDto,
+    updates:
+      | UpdatePreferenceSettingsDto
+      | PatchPreferencesDto
+      | Partial<NotificationPreference>,
   ): Promise<NotificationPreference> {
-  const pref = await this.getPreferences(userId);
+    const pref = await this.getPreferences(userId);
 
-  if (updates.channels !== undefined) {
-    pref.channels = normalizeChannelPreferences(updates.channels);
-  }
+    if (updates.channels !== undefined) {
+      pref.channels = normalizeChannelPreferences(updates.channels);
+    }
 
-  if (updates.categorySubscriptions !== undefined) {
-    pref.categorySubscriptions = updates.categorySubscriptions;
-  }
+    if (updates.categorySubscriptions !== undefined) {
+      pref.categorySubscriptions = updates.categorySubscriptions;
+    }
 
-  if (updates.quietHours !== undefined) {
-    pref.quietHours = updates.quietHours;
-  }
+    if (updates.quietHours !== undefined) {
+      pref.quietHours = {
+        enabled: pref.quietHours?.enabled ?? false,
+        ...pref.quietHours,
+        ...updates.quietHours,
+      };
+    }
 
-  if (updates.digestPreferences !== undefined) {
-    pref.digestPreferences = updates.digestPreferences;
-  }
+    if (updates.digestPreferences !== undefined) {
+      pref.digestPreferences = {
+        enabled: pref.digestPreferences?.enabled ?? false,
+        ...pref.digestPreferences,
+        ...updates.digestPreferences,
+      };
+    }
 
-  if (updates.language !== undefined) {
-    pref.language = updates.language;
-  }
+    if (updates.language !== undefined) {
+      pref.language = updates.language;
+    }
 
-  if (updates.webhookConfig !== undefined) {
-    pref.webhookConfig = updates.webhookConfig;
-  }
+    if (updates.pushConfig !== undefined) {
+      pref.pushConfig = {
+        enabled: pref.pushConfig?.enabled ?? false,
+        ...pref.pushConfig,
+        ...updates.pushConfig,
+      };
+    }
 
-  if (updates.pushConfig !== undefined) {
-    pref.pushConfig = updates.pushConfig;
-  }
+    for (const field of [
+      'maxNotificationsPerDay',
+      'maxEmailsPerDay',
+      'emailAddress',
+    ] as const) {
+      if (field in updates && updates[field] !== undefined) {
+        Object.assign(pref, { [field]: updates[field] });
+      }
+    }
 
-  pref.channels = normalizeChannelPreferences(pref.channels);
-  pref.lastModifiedAt = new Date();
+    pref.channels = normalizeChannelPreferences(pref.channels);
+    pref.lastModifiedAt = new Date();
 
-  return this.preferenceRepository.save(pref);
+    return this.preferenceRepository.save(pref);
   }
 
   /**
@@ -556,9 +574,10 @@ export class PreferenceEnforcer {
     if (!quota.allowed) {
       return {
         allowed: false,
-        reason: quota.reason === 'email_cap_reached'
-          ? `Daily email limit reached for ${channel}`
-          : `Daily limit reached for ${channel}`,
+        reason:
+          quota.reason === 'email_cap_reached'
+            ? `Daily email limit reached for ${channel}`
+            : `Daily limit reached for ${channel}`,
         resetAt: quota.resetAt,
       };
     }
@@ -592,7 +611,10 @@ export class PreferenceEnforcer {
   /**
    * Check if user is unsubscribed
    */
-  async isUnsubscribed(userId: string, unsubscribeToken: string): Promise<boolean> {
+  async isUnsubscribed(
+    userId: string,
+    unsubscribeToken: string,
+  ): Promise<boolean> {
     const pref = await this.preferenceRepository.findOne({
       where: { userId, unsubscribeToken },
     });

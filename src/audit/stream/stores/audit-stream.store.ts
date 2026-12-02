@@ -1,9 +1,11 @@
 import {
-  AuditStreamRecord,
-  AuditStreamCheckpoint,
   AuditStreamAppendResult,
   AuditStreamVerifyResult,
 } from '../audit-stream.types';
+import {
+  StoredAuditStreamRecord as AuditStreamRecord,
+  StoredAuditStreamCheckpoint as AuditStreamCheckpoint,
+} from './audit-stream-storage.types';
 
 export abstract class AuditStreamStore {
   abstract append(

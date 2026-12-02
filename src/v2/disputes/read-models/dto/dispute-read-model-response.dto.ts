@@ -107,7 +107,12 @@ class DisputeAppealDto implements DisputeAppeal {
   appealRoundId: string | null;
 
   @ApiProperty({ example: 'window_open' })
-  reason: 'window_open' | 'deadline_passed' | 'already_final' | 'max_round' | 'no_deadline';
+  reason:
+    | 'window_open'
+    | 'deadline_passed'
+    | 'already_final'
+    | 'max_round'
+    | 'no_deadline';
 }
 
 class DisputeOutcomeProvisionalDto {
@@ -194,7 +199,7 @@ class DisputeReadModelItemDto implements DisputeReadModelItem {
   status: string;
 
   @ApiProperty({ example: 'finalized' })
-  dataState: string;
+  dataState: DisputeReadModelItem['dataState'];
 
   @ApiProperty({ example: 'provisional' })
   phase: 'provisional' | 'appealable' | 'finalized';
@@ -247,7 +252,7 @@ class DisputeListPaginationDto implements DisputeListPagination {
 
 export class DisputeReadModelListResponseDto implements DisputeReadModelListResponse {
   @ApiProperty({ example: 'dispute-register' })
-  readModel: string;
+  readModel: DisputeReadModelListResponse['readModel'];
 
   @ApiProperty({ example: 'dispute-read-model/v1' })
   readModelVersion: string;
@@ -270,7 +275,7 @@ export class DisputeReadModelListResponseDto implements DisputeReadModelListResp
 
 export class DisputeReadModelDetailResponseDto implements DisputeReadModelDetailResponse {
   @ApiProperty({ example: 'dispute-detail' })
-  readModel: string;
+  readModel: DisputeReadModelDetailResponse['readModel'];
 
   @ApiProperty({ example: 'dispute-read-model/v1' })
   readModelVersion: string;
@@ -290,7 +295,7 @@ export class DisputeReadModelDetailResponseDto implements DisputeReadModelDetail
 
 export class DisputeReadModelErrorDto implements DisputeReadModelErrorBody {
   @ApiProperty({ example: 'STALE_RECONCILIATION' })
-  code: string;
+  code: DisputeReadModelErrorBody['code'];
 
   @ApiProperty({ example: 'Dispute read models are not fresh enough to serve' })
   message: string;

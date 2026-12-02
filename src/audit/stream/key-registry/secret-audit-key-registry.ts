@@ -1,13 +1,16 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { AuditKeyRegistry } from './audit-key-registry';
 import { AuditKeyMetadataEntity } from '../entities/audit-key-metadata.entity';
 import { AuditStreamKey } from '../audit-stream.types';
 
 @Injectable()
-export class SecretAuditKeyRegistry extends AuditKeyRegistry implements OnModuleInit {
+export class SecretAuditKeyRegistry
+  extends AuditKeyRegistry
+  implements OnModuleInit
+{
   private readonly logger = new Logger(SecretAuditKeyRegistry.name);
   private activeKeyId: string | null = null;
   private keyCache = new Map<string, string>();
@@ -28,32 +31,26 @@ export class SecretAuditKeyRegistry extends AuditKeyRegistry implements OnModule
     });
 
     if (!activeMetadata) {
-      this.logger.warn(
-        'No active audit key configured. Set AUDIT_ACTIVE_KEY_ID in environment (required for production).',
-      );
-      return; // Allow tests to proceed without active key
+      throw new Error('Production audit service requires an active key');
     }
-
-    this.activeKeyId = activeMetadata.keyId;
-    this.logger.log(`Loaded active audit key: ${this.activeKeyId}`);
 
     // Load the actual key material from secret management
     const keyMaterial = this.configService.get<string>(
-      `AUDIT_HMAC_KEY_${this.activeKeyId}`,
+      `AUDIT_HMAC_KEY_${activeMetadata.keyId}`,
     );
     if (!keyMaterial) {
-      this.logger.warn(
-        `No key material found for active key ${this.activeKeyId}. Set AUDIT_HMAC_KEY_<keyId> in secrets (required for production).`,
+      throw new Error(
+        'Production audit service requires active key material in secrets',
       );
-      return; // Allow tests to proceed
     }
 
+    this.activeKeyId = activeMetadata.keyId;
     this.keyCache.set(this.activeKeyId, keyMaterial);
   }
 
   async getActiveKey(): Promise<string | null> {
     if (!this.activeKeyId) return null;
-    return this.keyCache.get(this.activeKeyId) || null;
+    return this.keyCache.has(this.activeKeyId) ? this.activeKeyId : null;
   }
 
   async getKey(keyId: string): Promise<AuditStreamKey | null> {
@@ -127,7 +124,7 @@ export class SecretAuditKeyRegistry extends AuditKeyRegistry implements OnModule
     // For now, return all non-revoked keys
     // A production implementation might filter based on stream creation time
     const keys = await this.keyMetadataRepo.find({
-      where: { revokedAt: null },
+      where: { revokedAt: IsNull() },
       order: { createdAt: 'DESC' },
     });
 
