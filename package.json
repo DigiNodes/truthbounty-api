@@ -30,7 +30,6 @@
     "migration:revert": "prisma migration resolve --rolled-back",
     "migration:status": "prisma migration status",
     "db:wait": "node scripts/wait-for-postgres.mjs",
-    "db:restore:test": "ts-node src/scripts/backup-restore-drill.ts",
     "seed": "ts-node src/scripts/seed.ts",
     "seed:ai": "ts-node src/scripts/seed-ai-knowledge-base.ts",
     "smoke:staging": "ts-node src/scripts/staging-smoke.ts",
