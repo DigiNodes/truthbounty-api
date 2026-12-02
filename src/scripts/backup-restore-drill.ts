@@ -359,9 +359,9 @@ export async function runRestoreDrill(
 }
 
 async function main(): Promise<void> {
-  await runRestoreDrill(parseRestoreDrillArgs(process.argv.slice(2)));
-  console.log(
-    'Restore drill completed: PostgreSQL restored and isolated Redis cache invalidated.',
+  throw new Error(
+    'Restore drill execution is disabled pending a complete destructive-target guard review. ' +
+      'Do not invoke pg_restore or Redis FLUSHDB from this repository until that review is complete.',
   );
 }
 
