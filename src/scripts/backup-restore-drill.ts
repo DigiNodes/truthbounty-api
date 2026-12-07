@@ -11,6 +11,10 @@ export interface RestoreDrillOptions {
 export interface RestoreDrillDependencies {
   fileAccess?: typeof access;
   fileStat?: typeof stat;
+  runCommand?: (command: string, args: string[]) => Promise<void>;
+  connectRedis?: (
+    url: string,
+  ) => Promise<{ flushdb: () => Promise<string>; quit: () => Promise<string> }>;
 }
 
 export function parseRestoreDrillArgs(
