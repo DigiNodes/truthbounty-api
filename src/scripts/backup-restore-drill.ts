@@ -13,6 +13,43 @@ export interface RestoreDrillDependencies {
   fileStat?: typeof stat;
 }
 
+export function parseRestoreDrillArgs(
+  args: string[],
+  env = process.env,
+): RestoreDrillOptions {
+  const values = new Map<string, string>();
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (!argument.startsWith('--')) {
+      throw new Error(`Unexpected argument: ${argument}`);
+    }
+    const value = args[index + 1];
+    if (!value || value.startsWith('--')) {
+      throw new Error(`Missing value for ${argument}`);
+    }
+    values.set(argument.slice(2), value);
+    index += 1;
+  }
+
+  const backupFile = values.get('file');
+  const targetDatabaseUrl =
+    values.get('target-url') ?? env.RESTORE_DRILL_DATABASE_URL;
+  const targetRedisUrl = values.get('redis-url') ?? env.RESTORE_DRILL_REDIS_URL;
+  if (!backupFile || !targetDatabaseUrl || !targetRedisUrl) {
+    throw new Error(
+      'Usage: --file <backup.dump> --target-url <isolated PostgreSQL URL> --redis-url <isolated Redis URL>',
+    );
+  }
+
+  return {
+    backupFile,
+    targetDatabaseUrl,
+    targetRedisUrl,
+    productionDatabaseUrl: env.DATABASE_URL,
+    productionRedisUrl: env.REDIS_URL,
+  };
+}
+
 /**
  * The restore drill is intentionally disabled.
  *
