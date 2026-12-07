@@ -1,5 +1,4 @@
 import { access, stat } from 'node:fs/promises';
-import { constants } from 'node:fs';
 
 export interface RestoreDrillOptions {
   backupFile: string;
