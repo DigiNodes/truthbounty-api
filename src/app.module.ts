@@ -72,7 +72,7 @@ import { GracefulShutdownService } from './common/lifecycle/graceful-shutdown.se
 import { NotificationsModule as OutboundWebhooksNotificationsModule } from './notifications/notifications.module';
 import { AbuseSignalsModule } from './abuse-signals/abuse-signals.module';
 import { AbuseSignalInterceptor } from './abuse-signals/abuse-signal.interceptor';
-import { WebhooksModule } from './webhooks/webhooks.module';
+
 
 // In-memory storage for development (no Redis needed)
 class ThrottlerMemoryStorage {
@@ -193,11 +193,11 @@ class ThrottlerRedisStorage {
     const blockKey = `${key}:blocked`;
     const [blocked, blockTimeToExpire] = await Promise.all([
       this.redis.exists(blockKey),
-      this.redis.ptl(blockKey),
+      this.redis.pttl(blockKey),
     ]);
 
     if (blocked) {
-      const timeToExpire = await this.redis.ptl(key);
+      const timeToExpire = await this.redis.pttl(key);
       return {
         totalHits: await this.redis
           .get(key)
@@ -210,7 +210,7 @@ class ThrottlerRedisStorage {
 
     const [totalHits, existingTll] = await Promise.all([
       this.redis.incr(key),
-      this.redis.ptl(key),
+      this.redis.pttl(key),
     ]);
 
     let timeToExpire = existingTll;

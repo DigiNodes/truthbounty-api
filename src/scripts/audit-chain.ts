@@ -42,7 +42,12 @@ function hasFlag(name: string): boolean {
 }
 
 function getSecretKey(): string {
-  const secret = process.env.AUDIT_HASH_SECRET ?? 'truthbounty-audit-default-secret-key-32chars';
+  const secret = parseArg('secret') ?? process.env.AUDIT_HASH_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error(
+      'A 32-character AUDIT_HASH_SECRET or explicit --secret is required; no default signing key is permitted.',
+    );
+  }
   return secret;
 }
 
@@ -77,7 +82,7 @@ Notice: ${AUDIT_STREAM_DISCLAIMER}
 
   const streamId = parseArg('stream', 'admin_security')!;
   const keyId = parseArg('key-id', 'key-default')!;
-  const secret = parseArg('secret', getSecretKey())!;
+  const secret = getSecretKey();
   const jsonMode = hasFlag('json');
   const inputPath = parseArg('in') ?? parseArg('input');
   const outputPath = parseArg('out') ?? parseArg('output');
